@@ -1,0 +1,337 @@
+/* PMC TV system layer: boot, profiles, power menu, rest (screensaver), wake, restart, shut down.
+   On the Pi the page is served by the PMC TV service (pmc-tv-service.py), which also keeps the profiles,
+   checks PINs, powers the Pi off and talks to the TV over HDMI-CEC. Opened as a plain file it runs on demo data. */
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const home = $('#home'), saver = $('#saver'), clock = $('#saver .clock'), power = $('#power'), login = $('#login'), setupEl = $('#setup');
+  const items = [...power.querySelectorAll('button')];
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const sm = v => (v = clamp(v), v * v * v * (v * (v * 6 - 15) + 10));
+  const outCubic = v => 1 - Math.pow(1 - clamp(v), 3);
+  const outExpo = v => (v = clamp(v), v === 1 ? 1 : 1 - Math.pow(2, -10 * v));
+  const G = HT.G;
+  const shown = new Map();
+  const show = (el, v) => {                                   // only touch the page when something actually changes
+    v = Math.round(v * 1000) / 1000;
+    if (shown.get(el) === v) return; shown.set(el, v);
+    el.style.opacity = v; el.style.visibility = v > 0.001 ? 'visible' : 'hidden';
+  };
+
+  // ---- the PMC TV service (only there when running on the Pi) -----------------------------
+  const ON_PI = location.protocol.startsWith('http');
+  const api = (path, body) => ON_PI
+    ? fetch('/api' + path, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body) }).then(r => r.json()).catch(() => null)
+    : Promise.resolve(null);
+
+  // ---- profiles ---------------------------------------------------------------------------
+  const DEMO = [
+    { id: 'phoenix', name: 'Phoenix', colour: '#337957' },
+    { id: 'alex', name: 'Alex', colour: '#B49A57' },
+    { id: 'jamie', name: 'Jamie', colour: '#B4503F', hasPin: true },
+  ];
+  let profiles = [], lastId = null, current = null, setupDone = true;
+  async function loadProfiles() {
+    const sys = await api('/system');
+    setupDone = sys ? !!sys.setupDone : !new URLSearchParams(location.search).has('setup');   // off the Pi: add ?setup to try setup
+    const r = await api('/profiles');
+    if (r && Array.isArray(r.profiles)) { profiles = r.profiles; lastId = r.last; }
+    else { profiles = setupDone ? DEMO : []; try { lastId = localStorage.getItem('pmc-tv-last'); } catch (e) {} }
+    const n = new URLSearchParams(location.search).get('profiles');
+    if (n) profiles = profiles.slice(0, +n);
+    buildList();
+  }
+  async function checkPin(p, pin) {
+    const r = await api('/profiles/unlock', { id: p.id, pin });
+    return r ? !!r.ok : pin === '1234';                      // demo data: Jamie's PIN is 1234
+  }
+  function remember(p) { current = p; api('/profiles/last', { id: p.id }); try { localStorage.setItem('pmc-tv-last', p.id); } catch (e) {} }
+  const needsPicker = () => profiles.length > 1;
+
+  // picture colours: dots a darker shade on light colours, a lighter shade on dark ones
+  function shade(hex, k) { const n = parseInt(hex.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255];
+    return '#' + c.map(v => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k).toString(16).padStart(2, '0')).join(''); }
+  function paint(el, p) {
+    const n = parseInt(p.colour.slice(1), 16), lum = (.299 * (n >> 16) + .587 * (n >> 8 & 255) + .114 * (n & 255)) / 255;
+    el.style.setProperty('--c', p.colour); el.style.setProperty('--dot', shade(p.colour, lum > .55 ? -.16 : .14));
+    el.style.setProperty('--fg', lum > .62 ? '#171717' : '#FAFAF7'); el.textContent = p.name[0];
+    el.style.setProperty('--shd', shade(p.colour, -.62));        // resting shadow: a dark shade of the picture's colour
+  }
+
+  // ---- profile picker ---------------------------------------------------------------------
+  const list = $('.list', login), stage = $('.stage', login);
+  const boxes = [...login.querySelectorAll('.boxes i')], boxRow = $('.boxes', login), pad = $('.pad', login), side = $('.side', login);
+  const LOCK = '<svg class="lock" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10V7a5 5 0 0 1 10 0v3h2v11H5V10zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>';
+  const KEYS = ['1','2','3','4','5','6','7','8','9','','0','del'];
+  KEYS.forEach(k => { const b = document.createElement('button');
+    if (!k) b.className = 'gap'; else if (k === 'del') { b.dataset.k = k; b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M9 5h12v14H9l-6-7z"/><path d="M12 9l6 6M18 9l-6 6"/></svg>'; }
+    else { b.dataset.k = k; b.textContent = k; }
+    pad.appendChild(b); });
+  const padKeys = [...pad.querySelectorAll('button')];
+  let pf = 0, mode = 'list', padF = 0, digits = '', busy = false;
+
+  function buildList() {
+    list.innerHTML = '';
+    profiles.forEach((p, i) => {
+      const b = document.createElement('button'); b.className = 'row';
+      b.innerHTML = `<span class="pfp"></span><b>${p.name}</b>${p.hasPin ? LOCK : ''}`;
+      paint(b.firstElementChild, p);
+      b.addEventListener('mouseenter', () => { if (mode === 'list') focusRow(i); });
+      b.addEventListener('click', () => { focusRow(i); pick(); });
+      list.appendChild(b);
+    });
+    if (!profiles.length) return;                               // brand-new TV: nobody to list yet, setup comes first
+    const last = profiles.findIndex(p => p.id === lastId);
+    focusRow(last < 0 ? 0 : last, true);
+  }
+  function focusRow(i, instant) {
+    const rows = [...list.children], to = clamp(i, 0, rows.length - 1);
+    if (!instant && to === pf && rows[pf].classList.contains('f')) return;    // at the end of the list: stay put, no jump
+    if (!instant) PMCSound.play('move');
+    pf = to;
+    rows.forEach((r, k) => r.classList.toggle('f', k === pf));
+    tintTo = toLab(rgb(profiles[pf].colour));                          // the waves behind take on the chosen person's colour
+    if (instant) tintNow = tintTo.slice();
+    clearPin();
+  }
+  function setMode(m) { mode = m; stage.classList.toggle('typing', m === 'pad'); side.classList.toggle('dim', m === 'pad');
+    padKeys.forEach((b, k) => b.classList.toggle('f', m === 'pad' && k === padF)); }
+  function clearPin() { digits = ''; boxes.forEach(b => b.classList.remove('on')); }
+  function press(el) { el.classList.add('press'); setTimeout(() => el.classList.remove('press'), 140); }
+  function pick() {
+    const p = profiles[pf]; press(list.children[pf]);
+    if (p.hasPin) { PMCSound.play('select'); padF = 0; setMode('pad'); return; }
+    enter(p);
+  }
+  async function typeKey(k) {
+    if (busy) return;
+    if (k === 'del') { if (!digits) { PMCSound.play('back'); return setMode('list'); } digits = digits.slice(0, -1); boxes[digits.length].classList.remove('on'); return; }
+    if (digits.length >= 4) return;
+    PMCSound.play('digit'); boxes[digits.length].classList.add('on'); digits += k;
+    if (digits.length === 4) {
+      busy = true;
+      const ok = await checkPin(profiles[pf], digits);
+      if (ok) { busy = false; return enter(profiles[pf]); }
+      PMCSound.play('wrong'); boxRow.classList.remove('bad'); void boxRow.offsetWidth; boxRow.classList.add('bad');
+      setTimeout(() => { clearPin(); busy = false; }, 420);
+    }
+  }
+  function enter(p) { remember(p); setTimeout(() => go('signin'), 150); }
+  padKeys.forEach((b, k) => { if (!b.dataset.k) return;
+    b.addEventListener('mouseenter', () => { if (mode === 'pad' && padF !== k) { padF = k; PMCSound.play('move'); setMode('pad'); } });
+    b.addEventListener('click', () => { padF = k; setMode('pad'); press(b); typeKey(b.dataset.k); }); });
+  function movePad(dx, dy) {
+    let c = padF % 3, r = Math.floor(padF / 3);
+    const nc = c + dx, nr = r + dy;
+    if (nc < 0 || nc > 2 || nr < 0 || nr > 3 || !KEYS[nr * 3 + nc]) return;   // edges and the empty corner: stay put
+    padF = nr * 3 + nc; PMCSound.play('move'); setMode('pad');
+  }
+
+  // ---- timelines --------------------------------------------------------------------------
+  const B = { inStart: .4, inEnd: 2.5, hold: 3.45, outEnd: 4.95, end: 5.3 };
+  function bootParams(t) {
+    const pIn = (t - B.inStart) / (B.inEnd - B.inStart), pOut = (t - B.hold) / (B.outEnd - B.hold);
+    return {
+      started: t >= B.inStart, out: t >= B.hold,
+      rIn: outCubic(pIn) * G.reach, rOut: sm(pOut) * G.reach,
+      ampIn: sm(pIn / .12) * (1 - sm((pIn - .6) / .4)), ampOut: sm(pOut / .15) * (1 - sm((pOut - .65) / .35)),
+      zoom: 1.06 - .06 * outExpo((t - B.inStart) / 2.6) - .03 * sm((t - B.hold) / (B.end - B.hold)),
+    };
+  }
+  const D = { logoIn: .5, out: 1.5, outEnd: 3.0, end: 3.4 };
+  function shutParams(t) {
+    const pOut = (t - D.out) / (D.outEnd - D.out);
+    return {
+      started: true, out: t >= D.out, rIn: G.reach * 2, rOut: sm(pOut) * G.reach,
+      ampOut: sm(pOut / .15) * (1 - sm((pOut - .65) / .35)),
+      logo: sm((t - D.logoIn) / .55), zoom: 1.02 - .02 * sm((t - D.logoIn) / 1.1) - .03 * sm((t - D.out) / 1.9),
+    };
+  }
+  const afterStart = () => !setupDone || !profiles.length ? 'setup' : needsPicker() ? 'login' : 'home';
+
+  // ---- the waves: one running world shared by rest, wake and the picker ---------------------
+  const rgb = hex => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+  // colours blend in OKLab (how the eye sees colour), so green to red never passes through brown
+  const lin = v => v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4), gam = v => v <= .0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - .055;
+  function toLab([r, g, b]) { r = lin(r); g = lin(g); b = lin(b);
+    const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b),
+          s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+    return [.2104542553 * l + .793617785 * m - .0040720468 * s, 1.9779984951 * l - 2.428592205 * m + .4505937099 * s, .0259040371 * l + .7827717662 * m - .808675766 * s]; }
+  function toRgb([L, A, B]) { const l = (L + .3963377774 * A + .2158037573 * B) ** 3, m = (L - .1055613458 * A - .0638541728 * B) ** 3, s = (L - .0894841775 * A - 1.291485548 * B) ** 3;
+    return [4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.707614701 * s].map(v => clamp(gam(clamp(v)))); }
+  let smoothPreview = false;
+  let tintTo = toLab([.2, .475, .341]), tintNow = tintTo.slice(), lastNow = 0, previewT = null;
+  const waveTime = () => previewT ?? performance.now() / 1000 + 20;
+  function waves(ambient) {
+    lastAmb = ambient;
+    const now = performance.now(), dt = Math.min(.1, (now - lastNow) / 1000); lastNow = now;
+    const k = previewT != null && !smoothPreview ? 1 : 1 - Math.exp(-dt * 3.2);   // about half a second to settle
+    // blend lightness and strength straight, and turn the hue the short way round, so the colour stays vivid
+    const [L1, a1, b1] = tintNow, [L2, a2, b2] = tintTo, C1 = Math.hypot(a1, b1), C2 = Math.hypot(a2, b2);
+    let h1 = Math.atan2(b1, a1), h2 = Math.atan2(b2, a2), dh = h2 - h1;
+    if (dh > Math.PI) dh -= 2 * Math.PI; if (dh < -Math.PI) dh += 2 * Math.PI;
+    const L = L1 + (L2 - L1) * k, C = C1 + (C2 - C1) * k, h = h1 + dh * k;
+    tintNow = [L, C * Math.cos(h), C * Math.sin(h)];
+    HT.draw({ mode: 1, time: waveTime(), ambient, tint: toRgb(tintNow) });
+  }
+  const LOGIN_WAVES = .85;
+  let wavesUp = false;    // true when the picker arrives over waves that are already running (waking from rest)
+
+  // ---- scenes -----------------------------------------------------------------------------
+  let restFrom = 0, signFrom = 0, downFrom = 0, lastAmb = 0;
+  function powerDown(t) {
+    fadeOutAll(t); show(saver, Math.min(+saver.style.opacity || 0, 1 - sm(t / .35)));
+    if (downFrom > 0 && t < D.logoIn) waves(downFrom * (1 - sm(t / D.logoIn)));
+    else { lastAmb = 0; HT.draw(shutParams(t)); }
+  }
+  let restClock = 0, wakeFrom = 1, wakeTo = 'home', homeIn = 0, standbyTimer = null;
+  const fadeOutAll = (t, d = .45) => { const v = 1 - sm(t / d); show(home, Math.min(+home.style.opacity || 0, v)); show(login, Math.min(+login.style.opacity || 0, v)); };
+  const SCENES = {
+    boot:     { len: B.end, next: afterStart, enter() { PMCSound.play('boot', B.inStart); },
+                draw(t) { lastAmb = 0; show(home, 0); show(login, 0); show(saver, 0); HT.draw(bootParams(t)); } },
+    login:    { enter() { setMode('list'); clearPin(); },
+                draw(t) { show(home, 0); show(saver, 0); show(login, wavesUp ? 1 : sm(t / .6));
+                          waves(LOGIN_WAVES * (wavesUp ? 1 : sm((t - .2) / 1.4))); },
+                leave() { wavesUp = false; } },
+    setup:    { enter() { PMCSetup.start(); },
+                draw(t) { show(home, 0); show(login, 0); show(saver, 0); show(setupEl, sm(t / .6)); waves(LOGIN_WAVES * sm((t - .2) / 1.4)); } },
+    setupDone:{ len: .9, next: 'home', enter() { PMCSound.play('select'); signFrom = lastAmb; },
+                draw(t) { show(setupEl, 1 - sm(t / .4)); waves(signFrom * (1 - sm(t / .5))); show(home, sm((t - .3) / .6)); },
+                leave() { homeIn = 1; } },
+    signin:   { len: .9, next: 'home', enter() { PMCSound.play('select'); signFrom = lastAmb; },
+                draw(t) { show(login, 1 - sm(t / .4)); waves(signFrom * (1 - sm(t / .5))); show(home, sm((t - .3) / .6)); },
+                leave() { homeIn = 1; } },
+    home:     { draw(t) { if (t < .05) { HT.clear(); lastAmb = 0; } show(saver, 0); show(login, 0); show(home, Math.max(homeIn, sm(t / .6))); }, leave() { homeIn = 0; } },
+    shutdown: { len: D.end, next: 'off', enter() { closePower(); PMCSound.play('shutdown', .2); downFrom = lastAmb; },
+                draw: t => powerDown(t), leave() { api('/power/off', {}); } },
+    restart:  { len: D.end, next: 'boot', enter() { closePower(); PMCSound.play('shutdown', .2); downFrom = lastAmb; },
+                draw: t => powerDown(t), leave() { api('/power/restart', {}); } },
+    off:      { draw() { HT.clear(); show(home, 0); show(login, 0); show(saver, 0); } },
+    rest:     { enter() { closePower(); PMCSound.play('rest'); placeClock(); restFrom = lastAmb;
+                          standbyTimer = setTimeout(() => api('/tv/standby', {}), 15 * 60 * 1000); },   // after 15 minutes the TV itself goes to standby
+                draw(t) { restClock = t; fadeOutAll(t, .6); tintTo = toLab([.2, .475, .341]);
+                          waves(restFrom + (1 - restFrom) * sm((t - (restFrom ? 0 : .3)) / 1.6)); show(saver, sm((t - .9) / 1)); },
+                leave() { clearTimeout(standbyTimer); } },
+    wake:     { len: 1.1, next: () => wakeTo,
+                enter() { api('/tv/on', {}); PMCSound.play('wake'); wakeFrom = sm((restClock - .3) / 1.6); wakeTo = needsPicker() ? 'login' : 'home'; },
+                draw(t) {
+                  // to the picker: the waves carry on and the picker slides in over them. To home: they fade away.
+                  if (wakeTo === 'login') { waves(wakeFrom + (LOGIN_WAVES - wakeFrom) * sm(t / .8)); show(login, sm((t - .3) / .6)); }
+                  else { waves(wakeFrom * (1 - sm(t / .5))); show(home, sm((t - .4) / .6)); }
+                  show(saver, (1 - sm(t / .4)) * Math.min(1, wakeFrom * 2)); },
+                leave() { if (wakeTo === 'home') homeIn = 1; else wavesUp = true; } },
+  };
+  SCENES.login.leave = () => {};
+
+  let scene = null, name = '', t0 = 0, frozen = false;
+  function go(n, lead = 0) {   // lead: wait for the speakers so picture and sound line up
+    scene?.leave?.(); name = n; scene = SCENES[n]; t0 = performance.now() + lead * 1000; document.body.dataset.scene = n; scene.enter?.();
+    if (n === 'login' && homeIn) homeIn = 0;
+  }
+  function tick(now) {
+    if (frozen) return;
+    const t = (now - t0) / 1000;
+    scene.draw(t);
+    if (scene.len && t >= scene.len) go(typeof scene.next === 'function' ? scene.next() : scene.next);
+    requestAnimationFrame(tick);
+  }
+
+  // ---- clocks: the rest clock moves every minute so nothing burns into the panel ----------
+  const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  function setTime(d = new Date()) {
+    const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const date = `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]}`;
+    $('.time', clock).textContent = hm; $('.time', login).textContent = hm; $('.time', setupEl).textContent = hm;
+    $('.date', clock).textContent = date;
+  }
+  let lastMove = 0;
+  function placeClock() {
+    clock.style.transition = 'none'; moveClock(true); void clock.offsetWidth; clock.style.transition = '';
+  }
+  function moveClock(now) {
+    if (!now && Date.now() - lastMove < 60000) return;
+    lastMove = Date.now();
+    clock.style.left = `${12 + Math.random() * 56}%`; clock.style.top = `${16 + Math.random() * 52}%`;
+  }
+  setInterval(() => { setTime(); if (name === 'rest') moveClock(false); }, 1000); setTime();
+
+  // ---- power menu -------------------------------------------------------------------------
+  let focus = 0;
+  function setFocus(i, quiet) { const to = clamp(i, 0, items.length - 1);
+    if (!quiet && to !== focus) PMCSound.play('move');
+    focus = to; items.forEach((b, k) => b.classList.toggle('f', k === focus)); }
+  function openPower() { PMCSound.play('select'); power.hidden = false; setFocus(0, true); requestAnimationFrame(() => power.classList.add('on')); }
+  function closePower() { if (power.hidden) return; power.classList.remove('on'); setTimeout(() => { if (!power.classList.contains('on')) power.hidden = true; }, 260); }
+  function choose(i) { const b = items[i]; press(b); setTimeout(() => go(b.dataset.act), 160); }
+  items.forEach((b, i) => { b.addEventListener('mouseenter', () => setFocus(i)); b.addEventListener('click', () => choose(i)); });
+
+  // ---- input: TV remote (HDMI-CEC arrives as normal keys), keyboard, controller, mouse -----
+  const POWER_KEYS = ['p', 'P', 'Power', 'PowerOff', 'Standby', 'ContextMenu'];
+  const BACK = ['Escape', 'Backspace', 'BrowserBack', 'GoBack'];
+  addEventListener('keydown', e => {
+    const num = /^Numpad[0-9]$/.test(e.code) ? e.code.slice(-1) : (/^[0-9]$/.test(e.key) ? e.key : null);   // top row or number pad
+    const k = num ?? (e.code === 'NumpadEnter' ? 'Enter' : e.key);
+    if (['boot', 'shutdown', 'restart', 'wake', 'signin', 'setupDone'].includes(name)) return e.preventDefault();   // no skipping
+    if (name === 'setup') { e.preventDefault(); return PMCSetup.key(e, num); }
+    if (name === 'rest') return go('wake');
+    if (name === 'off') return PMCSound.prime().then(lat => go('boot', lat));                     // only reachable when testing off the Pi
+    if (!power.hidden && power.classList.contains('on')) {
+      if (k === 'ArrowRight' || k === 'ArrowDown') setFocus(focus + 1);
+      else if (k === 'ArrowLeft' || k === 'ArrowUp') setFocus(focus - 1);
+      else if (num && +num >= 1 && +num <= items.length) { setFocus(+num - 1, true); choose(+num - 1); }
+      else if (k === 'Enter' || k === ' ') choose(focus);
+      else if (BACK.includes(k) || POWER_KEYS.includes(k)) { PMCSound.play('back'); closePower(); }
+      return e.preventDefault();
+    }
+    if (name === 'login') {
+      e.preventDefault();
+      if (POWER_KEYS.includes(k) && k !== 'p' && k !== 'P') return openPower();
+      if (mode === 'list') {
+        if (k === 'ArrowDown') focusRow(pf + 1); else if (k === 'ArrowUp') focusRow(pf - 1);
+        else if (k === 'Enter' || k === ' ' || k === 'ArrowRight') pick();
+        else if (num && +num >= 1 && +num <= profiles.length) focusRow(+num - 1);       // 1, 2, 3... jump to that person
+        else if (k === 'p' || k === 'P') openPower();
+      } else {
+        if (/^[0-9]$/.test(k)) typeKey(k);
+        else if (k === 'ArrowRight') movePad(1, 0); else if (k === 'ArrowLeft') { if (padF % 3 === 0) setMode('list'); else movePad(-1, 0); }
+        else if (k === 'ArrowDown') movePad(0, 1); else if (k === 'ArrowUp') movePad(0, -1);
+        else if (k === 'Enter' || k === ' ') { press(padKeys[padF]); typeKey(KEYS[padF]); }
+        else if (k === 'Backspace') typeKey('del');
+        else if (BACK.includes(k)) { PMCSound.play('back'); clearPin(); setMode('list'); }
+      }
+      return;
+    }
+    if (name === 'home' && POWER_KEYS.includes(k)) { e.preventDefault(); openPower(); }
+  });
+  addEventListener('pointerdown', () => { if (name === 'rest') go('wake'); });
+
+  // ---- what setup needs from the system ---------------------------------------------------
+  window.PMCSYS = {
+    api, ON_PI, go, shade, paint,
+    tint(hex) { tintTo = toLab(rgb(hex)); document.documentElement.style.setProperty('--ec', hex); },
+    async finish(profileId) {
+      await loadProfiles(); setupDone = true;
+      const p = profiles.find(x => x.id === profileId); if (p) remember(p);
+      go('setupDone');
+    },
+  };
+
+  // ---- for previews -----------------------------------------------------------------------
+  window.PMC = {
+    render(n, t, extra = {}) { frozen = true; name = n; scene = SCENES[n]; document.body.dataset.scene = n; window.__pmcStill = true; previewT = 40 + (extra.base || 0) + t; if (extra.wavesUp) wavesUp = true;
+      if (extra.restClock != null) restClock = extra.restClock; if (n === 'wake') { wakeFrom = sm((restClock - .3) / 1.6); wakeTo = needsPicker() ? 'login' : 'home'; }
+      scene.draw(t); },
+    openPower, setFocus, smooth: v => { smoothPreview = v; }, focusRow: i => focusRow(i, true), pad: (f, d) => { padF = f; setMode('pad'); for (const c of d) typeKey(c); },
+    lengths: { boot: B.end, shutdown: D.end },
+  };
+
+  // ---- start ------------------------------------------------------------------------------
+  const mark = new Image(); mark.src = 'logos/pmc-mark-white.svg';
+  Promise.all([document.fonts.load('100px "PMC Header"'), document.fonts.load('20px "PMC Font"'), document.fonts.load('100px "PMC Symbols L2"', '?'), document.fonts.load('italic 20px "PMC Font"'), mark.decode(), loadProfiles()]).then(() => {
+    HT.setup($('#gl'), mark);
+    window.ready = true;
+    if (new URLSearchParams(location.search).has('still')) return;
+    PMCSound.prime().then(lat => { go('boot', lat); requestAnimationFrame(tick); });
+  });
+})();

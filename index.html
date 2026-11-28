@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PMC TV</title>
+<link rel="stylesheet" href="css/system.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<img id="home" src="img/home-preview.png" alt="">
+
+<div id="login">
+  <aside class="side">
+    <img class="mk" src="logos/pmc-mark-white.svg" alt="PMC">
+    <h1>Who’s watching?</h1>
+    <div class="list"></div>
+  </aside>
+  <section class="stage">
+    <div class="time"></div>
+    <div class="pin">
+      <h3>Enter PIN</h3>
+      <div class="boxes"><i></i><i></i><i></i><i></i></div>
+      <div class="pad"></div>
+    </div>
+  </section>
+</div>
+
+<div id="editor">
+  <aside class="side">
+    <img class="mk" src="logos/pmc-mark-white.svg" alt="PMC">
+    <div class="form">
+      <h1 class="etitle">New profile</h1>
+      <div class="fields">
+        <div class="field f-name" data-f="name"><span class="pfp"></span><span class="val"><span class="txt"></span><i class="caret"></i></span></div>
+        <div class="field f-colour" data-f="colour"><span class="lab">Colour</span><span class="sw"></span></div>
+        <div class="field f-pin" data-f="pin"><span class="lab">PIN</span><span class="val pinval">Off</span></div>
+      </div>
+      <div class="acts">
+        <button class="cta" data-f="save">Save</button>
+        <button class="cta alt" data-f="cancel">Cancel</button>
+        <button class="cta alt del" data-f="delete">Delete</button>
+      </div>
+      <div class="note"></div>
+    </div>
+  </aside>
+  <section class="stage">
+    <div class="time"></div>
+    <div class="panel kb"></div>
+    <div class="panel pin"><h3>New PIN</h3><div class="boxes"><i></i><i></i><i></i><i></i></div><div class="pad"></div></div>
+  </section>
+</div>
+
+<div id="setup">
+  <img class="mk" src="logos/pmc-mark-white.svg" alt="PMC">
+  <div class="time"></div>
+  <div class="wide"><div class="say"><div class="txt"></div><div class="acts"></div><div class="note"></div><div class="steps"></div></div><div class="do"></div></div>
+</div>
+
+<div id="saver"><div class="clock"><div class="time">00:00</div><div class="date"></div></div></div>
+
+<div id="power" hidden>
+  <div class="pw">
+    <h2>Power</h2>
+    <div class="row">
+      <div class="it"><button data-act="rest">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M14.5 3a9 9 0 1 0 6.5 15.2A7.5 7.5 0 0 1 14.5 3z"/></svg>Rest</button></div>
+      <div class="it"><button data-act="restart">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M17.5 3.5v4h-4" /></svg>Restart</button></div>
+      <div class="it"><button data-act="shutdown">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"><path d="M12 3v8"/><path d="M6.6 6.6a7.5 7.5 0 1 0 10.8 0"/></svg>Shut down</button></div>
+    </div>
+  </div>
+</div>
+
+<script src="js/qrcode.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/halftone.js"></script>
+<script src="js/system.js"></script>
+<script src="js/setup.js"></script>
+</body>
+</html>
