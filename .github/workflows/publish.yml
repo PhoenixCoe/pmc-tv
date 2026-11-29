@@ -1,0 +1,61 @@
+# On every push to main: check the code, publish PMC TV to tvos.pmcstudios.uk,
+# and package a release zip that each Raspberry Pi picks up when it updates itself.
+name: Check and publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Check the code
+        run: |
+          for f in js/*.js; do node --check "$f"; done
+          python3 -m py_compile pmc-tv-service.py bridge.py
+          bash -n pmc-tv-kiosk.sh
+          bash -n pmc-tv-update.sh
+
+      - name: Build the site
+        run: |
+          echo "build-${{ github.run_number }}" > VERSION
+          mkdir _site
+          cp -r index.html css js fonts logos img CNAME VERSION _site/
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - name: Package for the Pi
+        run: |
+          zip -qr pmc-tv.zip index.html css js fonts logos img pmc-tv-service.py bridge.py pmc-tv-kiosk.sh pmc-tv-update.sh VERSION
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Build ${{ github.run_number }}
+          files: pmc-tv.zip
+          make_latest: true
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

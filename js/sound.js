@@ -3,13 +3,14 @@
    Interface sounds (move, select, back, digit, wrong) are tiny muted taps. */
 const PMCSound = (() => {
   let live = null, lastTap = 0;
+  const SYS_LEVEL = 3.5, UI_LEVEL = 9;
 
   function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296) * 2 - 1; }
 
   // one chain for everything: a warm low-pass (the muffle) into a small room, then a gentle limiter
   function bus(c) {
-    const out = c.createGain(); out.gain.value = .9;
-    const comp = c.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 3;
+    const out = c.createGain(); out.gain.value = 1;
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -8; comp.knee.value = 6; comp.ratio.value = 4; comp.attack.value = .004; comp.release.value = .2;
     out.connect(comp).connect(c.destination);
     const len = Math.floor(c.sampleRate * 1.6), ir = c.createBuffer(2, len, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch), r = rng(7 + ch);
@@ -18,7 +19,9 @@ const PMCSound = (() => {
     const wet = c.createGain(); wet.gain.value = .35; rev.connect(wet).connect(out);
     const lp = f => { const x = c.createBiquadFilter(); x.type = 'lowpass'; x.frequency.value = f; x.Q.value = .5; return x; };
     const sys = { out: lp(900), rev: lp(900) }, ui = { out: lp(1300), rev: lp(1300) };
-    sys.out.connect(out); sys.rev.connect(rev); ui.out.connect(out); ui.rev.connect(rev);
+    // loudness: system sounds about 3.5 times, interface taps about 9 times what they were
+    const lvl = (g, to) => { const x = c.createGain(); x.gain.value = g; x.connect(to); return x; };
+    sys.out.connect(lvl(SYS_LEVEL, out)); sys.rev.connect(lvl(SYS_LEVEL, rev)); ui.out.connect(lvl(UI_LEVEL, out)); ui.rev.connect(lvl(UI_LEVEL, rev));
     return { sys, ui };
   }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PMC TV service. The only program on the Pi besides the browser it feeds.
 
-- serves the PMC TV interface at http://127.0.0.1:7171/ (this machine only)
+- serves the PMC TV interface at http://<pi>:7171/ (the VIDAA TV loads it from there); powering the Pi off only works from the Pi itself
 - keeps profiles in ~/.pmc-tv/profiles.json; PINs are stored only as salted hashes and checked here
 - powers the Pi off / restarts it
 - talks to the TV over HDMI-CEC: standby when resting, on when waking
@@ -295,6 +295,9 @@ class Handler(SimpleHTTPRequestHandler):
         except ValueError:
             body = {}
         path = self.path
+        local = self.client_address[0] in ('127.0.0.1', '::1')
+        if path.startswith('/api/power/') and not local:      # the TV can't turn the Pi off; it turns itself off through the bridge
+            return self.reply({'ok': False, 'error': 'local only'}, 403)
         if path == '/api/profiles/unlock':
             return self.reply({'ok': unlock(body.get('id'), body.get('pin', ''))})
         if path == '/api/profiles/create':
@@ -381,4 +384,4 @@ if __name__ == '__main__':
         except (FileNotFoundError, subprocess.TimeoutExpired):
             pass
         tv_on()
-        ThreadingHTTPServer(('127.0.0.1', 7171), Handler).serve_forever()
+        ThreadingHTTPServer((os.environ.get('PMC_TV_HOST', '0.0.0.0'), 7171), Handler).serve_forever()
