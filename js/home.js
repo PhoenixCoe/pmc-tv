@@ -31,11 +31,11 @@ const PMCHome = (() => {
       <nav class="ribbon"></nav>
     </section>
     <section class="page p-search" data-p="search">
-      <div class="head"><h1>Search</h1><div class="hint">Apps, channels and inputs</div></div>
+      <div class="head"><h1>Search</h1></div>
       <div class="body"><div><div class="q"></div><div class="keys"></div></div><div class="results"></div></div>
     </section>
     <section class="page p-apps" data-p="apps">
-      <div class="head"><h1>Apps</h1><div class="hint">Pick what sits on your home row</div><button class="btn edit">${I('pen')}<span>Edit home row</span></button></div>
+      <div class="head"><h1>Apps</h1><button class="btn edit">${I('pen')}<span>Edit home row</span></button></div>
       <div class="body"><div><div class="lab">Home row</div><div class="grid dockg"></div></div><div><div class="lab">All apps</div><div class="grid allg"></div></div></div>
     </section>
     <section class="page p-livetv" data-p="livetv">
@@ -43,7 +43,7 @@ const PMCHome = (() => {
       <div class="body"><div><div class="lab">Freeview</div><div class="grid fv"></div></div><div class="strw"><div class="lab">Streams</div><div class="grid str"></div></div></div>
     </section>
     <section class="page p-inputs" data-p="inputs">
-      <div class="head"><h1>Inputs</h1><div class="hint">Names come from the devices plugged in</div></div>
+      <div class="head"><h1>Inputs</h1></div>
       <div class="body inputs"><div class="grid src"></div></div>
     </section>
     <section class="page p-settings" data-p="settings">
