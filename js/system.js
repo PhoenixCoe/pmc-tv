@@ -1,6 +1,6 @@
 /* PMC TV system layer: boot, profiles, power menu, rest (screensaver), wake, restart, shut down.
    On the Pi the page is served by the PMC TV service (pmc-tv-service.py), which also keeps the profiles,
-   checks PINs, powers the Pi off and talks to the TV over HDMI-CEC. Opened as a plain file it runs on demo data. */
+   checks PINs, powers the Pi off and talks to the TV over HDMI-CEC. Anywhere else it keeps people in the browser. */
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
   const home = $('#home'), saver = $('#saver'), clock = $('#saver .clock'), power = $('#power'), login = $('#login'), setupEl = $('#setup');
@@ -23,28 +23,21 @@
   const api = (path, body) => ON_PI
     ? fetch('/api' + path, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body) }).then(r => r.json()).catch(() => null)
-    : Promise.resolve(null);
+    : PMCStore.api(path, body);                                // not loaded from the Pi: people are kept in this browser
 
   // ---- profiles ---------------------------------------------------------------------------
-  const DEMO = [
-    { id: 'phoenix', name: 'Phoenix', colour: '#337957' },
-    { id: 'alex', name: 'Alex', colour: '#B49A57' },
-    { id: 'jamie', name: 'Jamie', colour: '#B4503F', hasPin: true },
-  ];
   let profiles = [], lastId = null, current = null, setupDone = true;
   async function loadProfiles() {
     const sys = await api('/system');
-    setupDone = sys ? !!sys.setupDone : !new URLSearchParams(location.search).has('setup');   // off the Pi: add ?setup to try setup
+    setupDone = !!(sys && sys.setupDone);
     const r = await api('/profiles');
     if (r && Array.isArray(r.profiles)) { profiles = r.profiles; lastId = r.last; }
-    else { profiles = setupDone ? DEMO : []; try { lastId = localStorage.getItem('pmc-tv-last'); } catch (e) {} }
-    const n = new URLSearchParams(location.search).get('profiles');
-    if (n) profiles = profiles.slice(0, +n);
+    else profiles = [];
     buildList();
   }
   async function checkPin(p, pin) {
     const r = await api('/profiles/unlock', { id: p.id, pin });
-    return r ? !!r.ok : pin === '1234';                      // demo data: Jamie's PIN is 1234
+    return !!(r && r.ok);
   }
   function remember(p) { current = p; api('/profiles/last', { id: p.id }); try { localStorage.setItem('pmc-tv-last', p.id); } catch (e) {} }
   const needsPicker = () => profiles.length > 1;
@@ -103,14 +96,7 @@
     clearPin();
   }
   const pinCard = $('.pin', login);
-  function placePin() {   // the PIN card lines up with the person it's for
-    const r = list.children[pf]; if (!r) return;
-    const a = r.getBoundingClientRect(), s = stage.getBoundingClientRect(), h = pinCard.offsetHeight;
-    const y = Math.max(s.height * .1, Math.min(s.height * .9 - h, a.top + a.height / 2 - h / 2 - s.top));
-    pinCard.style.setProperty('--y', y + 'px'); pinCard.style.setProperty('--ny', (a.top + a.height / 2 - s.top - y) + 'px');
-    pinCard.style.setProperty('--c', profiles[pf].colour);
-  }
-  function setMode(m) { if (m === 'pad') placePin(); mode = m; stage.classList.toggle('typing', m === 'pad'); side.classList.toggle('dim', m === 'pad');
+  function setMode(m) { if (m === 'pad') pinCard.style.setProperty('--c', profiles[pf].colour); mode = m; stage.classList.toggle('typing', m === 'pad'); side.classList.toggle('dim', m === 'pad');
     padKeys.forEach((b, k) => b.classList.toggle('f', m === 'pad' && k === padF)); }
   function clearPin() { digits = ''; boxes.forEach(b => b.classList.remove('on')); }
   function press(el) { el.classList.add('press'); setTimeout(() => el.classList.remove('press'), 140); }
@@ -191,8 +177,10 @@
     tintNow = [L, C * Math.cos(h), C * Math.sin(h)];
     HT.draw({ mode: 1, time: waveTime(), ambient, tint: toRgb(tintNow) });
   }
-  const LOGIN_WAVES = .85, HOME_WAVES = .8, IDLE_MS = 10 * 60 * 1000;
-  let homeFrame = 0, idleAt = Date.now();
+  const tintMoving = () => Math.hypot(tintNow[0] - tintTo[0], tintNow[1] - tintTo[1], tintNow[2] - tintTo[2]) > .004;
+  const LOGIN_WAVES = .85, HOME_WAVES = .8;
+  let IDLE_MS = 10 * 60 * 1000, OFF_MS = 15 * 60 * 1000;      // from Settings › Screensaver (0 = never)
+  let homeFrame = 0, idleAt = Date.now(), addingPerson = false;
   let wavesUp = false;    // true when the picker arrives over waves that are already running (waking from rest)
 
   // ---- scenes -----------------------------------------------------------------------------
@@ -213,7 +201,7 @@
                 draw(t) { show(home, 0); show(saver, 0); show(login, wavesUp ? 1 : sm(t / .6));
                           waves(LOGIN_WAVES * (wavesUp ? 1 : sm((t - .2) / 1.4))); },
                 leave() { wavesUp = false; } },
-    setup:    { enter() { PMCSetup.start(); },
+    setup:    { enter() { if (addingPerson) { addingPerson = false; PMCSetup.addPerson(); } else PMCSetup.start(); },
                 draw(t) { show(home, 0); show(login, 0); show(saver, 0); show(setupEl, sm(t / .6)); waves(LOGIN_WAVES * sm((t - .2) / 1.4)); } },
     setupDone:{ len: .9, next: 'home', enter() { PMCSound.play('select'); signFrom = lastAmb; PMCHome.enter(); },
                 draw(t) { show(setupEl, 1 - sm(t / .4)); waves(signFrom + (HOME_WAVES - signFrom) * sm(t / .8)); show(home, sm((t - .3) / .6)); },
@@ -223,8 +211,11 @@
                 leave() { homeIn = 1; } },
     home:     { enter() { if (!homeIn) PMCHome.enter(); idleAt = Date.now(); },
                 draw(t) { show(saver, 0); show(login, 0); show(home, Math.max(homeIn, sm(t / .6)));
-                          if (PMCHome.page === 'home' && !PMCHome.playing && ((homeFrame++ & 1) === 0 || t < 1 || window.__pmcStill)) waves(HOME_WAVES * (homeIn ? 1 : sm(t / .8)));
-                          if (Date.now() - idleAt > IDLE_MS && !PMCHome.playing) go('rest'); },
+                          // the waves behind: 30 frames a second when moving, drawn once when still, none when plain
+                          const target = PMCHome.plain ? 0 : HOME_WAVES * (homeIn ? 1 : sm(t / .8));
+                          const settling = Math.abs(lastAmb - target) > .002 || t < 1.2 || tintMoving();
+                          if (!PMCHome.busy && (window.__pmcStill || settling || (PMCHome.moving && (homeFrame++ & 1) === 0))) waves(target);
+                          if (IDLE_MS && Date.now() - idleAt > IDLE_MS && !PMCHome.busy) go('rest'); },
                 leave() { homeIn = 0; } },
     shutdown: { len: D.end, next: 'off', enter() { closePower(); PMCSound.play('shutdown', .2); downFrom = lastAmb; },
                 draw: t => powerDown(t), leave() { if (onTV()) { expectBoot = true; HardwareBridge.standby(); } else api('/power/off', {}); } },
@@ -235,7 +226,9 @@
                           // chosen from the power menu with the TV linked: Fast Boot standby once the waves are up.
                           // Reached by sitting idle: the screensaver runs, and the TV goes to standby after 15 minutes.
                           const toStandby = () => { if (onTV()) { expectBoot = true; HardwareBridge.standby(); } else api('/tv/standby', {}); };
-                          standbyTimer = setTimeout(toStandby, restAsked && onTV() ? 2200 : 15 * 60 * 1000); restAsked = false; },
+                          if (restAsked && onTV()) standbyTimer = setTimeout(toStandby, 2200);
+                          else if (OFF_MS) standbyTimer = setTimeout(toStandby, OFF_MS);
+                          restAsked = false; },
                 draw(t) { restClock = t; fadeOutAll(t, .6); tintTo = toLab([.2, .475, .341]);
                           waves(restFrom + (1 - restFrom) * sm((t - (restFrom ? 0 : .3)) / 1.6)); show(saver, sm((t - .9) / 1)); },
                 leave() { clearTimeout(standbyTimer); } },
@@ -301,7 +294,11 @@
     const num = /^Numpad[0-9]$/.test(e.code) ? e.code.slice(-1) : (/^[0-9]$/.test(e.key) ? e.key : null);   // top row or number pad
     const k = num ?? (e.code === 'NumpadEnter' ? 'Enter' : e.key);
     if (['boot', 'shutdown', 'restart', 'wake', 'signin', 'setupDone'].includes(name)) return e.preventDefault();   // no skipping
-    if (name === 'setup') { e.preventDefault(); return PMCSetup.key(e, num); }
+    if (name === 'setup') {
+      e.preventDefault();
+      if (PMCSetup.adding && BACK.includes(k) && !document.querySelector('#setup .su-kb, #setup .su-pin')) return go('setupDone');
+      return PMCSetup.key(e, num);
+    }
     if (name === 'rest') return go('wake');
     if (name === 'off') return PMCSound.prime().then(lat => go('boot', lat));                     // only reachable when testing off the Pi
     if (!power.hidden && power.classList.contains('on')) {
@@ -332,7 +329,7 @@
     }
     if (name === 'home') {
       e.preventDefault(); idleAt = Date.now();
-      if (POWER_KEYS.includes(k) && !(PMCHome.page === 'search' && (k === 'p' || k === 'P'))) return openPower();
+      if (POWER_KEYS.includes(k) && k !== 'p' && k !== 'P') return openPower();      // letters are for typing here
       return PMCHome.key(e, k, num);
     }
     if (BACK.includes(k)) e.preventDefault();
@@ -373,6 +370,9 @@
   window.PMCSYS = {
     api, ON_PI, go, shade, paint, current: () => current, profiles: () => profiles,
     tint(hex) { tintTo = toLab(rgb(hex)); document.documentElement.style.setProperty('--ec', hex); },
+    addPerson() { addingPerson = true; go('setup'); },
+    setPower(p) { IDLE_MS = (p.saver || 0) * 60000; OFF_MS = (p.off || 0) * 60000; },
+    async added(profileId) { await loadProfiles(); signFrom = lastAmb; go('setupDone'); setTimeout(() => PMCHome.toast('Added. Switch to them from your picture.'), 900); },
     async finish(profileId) {
       await loadProfiles(); setupDone = true;
       const p = profiles.find(x => x.id === profileId); if (p) remember(p);

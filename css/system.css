@@ -65,10 +65,9 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;color
 #login .clockw{position:absolute;top:5.25vh;right:4.4vw;text-align:right}
 #login .time{font-family:var(--d);font-size:4.6vh;line-height:.85}
 #login .date{font-family:var(--ti);font-style:italic;font-size:2vh;opacity:.78;margin-top:1vh}
-#login .pin{position:absolute;left:4vw;top:0;display:flex;flex-direction:column;align-items:center;gap:2.46vh;padding:3.61vh 3.61vh 3.94vh;background:#000;border:3px solid #2e2e2e;box-shadow:10px 10px 0 var(--c,#000);
-  opacity:0;transform:translate(-2.4vh,var(--y,30vh));pointer-events:none;transition:opacity .25s var(--x),transform .45s var(--x)}
-#login .pin::before{content:'';position:absolute;left:-2.1vh;top:var(--ny,50%);width:2.1vh;height:3.4vh;margin-top:-1.7vh;background:#2e2e2e;clip-path:polygon(100% 0,0 50%,100% 100%)}
-#login .stage.typing .pin{opacity:1;transform:translate(0,var(--y,30vh));pointer-events:auto}
+#login .pin{position:absolute;left:50%;top:50%;display:flex;flex-direction:column;align-items:center;gap:2.6vh;padding:4vh 4vh 4.2vh;background:#000;border:3px solid #2e2e2e;border-top:8px solid var(--c,#337957);box-shadow:12px 12px 0 #000;
+  opacity:0;transform:translate(-50%,-46%);pointer-events:none;transition:opacity .25s var(--x),transform .45s var(--x)}
+#login .stage.typing .pin{opacity:1;transform:translate(-50%,-50%);pointer-events:auto}
 .pin h3{font-family:var(--d);font-weight:400;font-synthesis:none;text-transform:uppercase;font-size:4.43vh;line-height:.85;margin:0}
 .boxes{display:flex;gap:1.31vh}
 .boxes i{width:4.26vh;height:4.26vh;border:3px solid #5a5a5a;transition:background .12s,border-color .12s}
@@ -197,3 +196,22 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;color
 .su-ok.f{transform:translate(-5px,-5px)}
 .press{transform:translate(3px,3px)!important;box-shadow:2px 2px 0 var(--ec,#337957)!important;transition-duration:.04s!important}
 .su-kb-pass .su-key{font-family:var(--t);font-size:2.6vh}
+
+/* setup: the app list in two columns, with each app's own logo */
+#setup .rows.two{display:grid;grid-template-columns:1fr 1fr;gap:1.2vh 1.6vh}
+#setup .rows.two .su-row{min-height:5.4vh;padding-top:.6vh;padding-bottom:.6vh}
+.su-row .app-ic{position:relative;color:var(--fg2);background:var(--a);overflow:hidden}
+.su-row .app-ic .lg{position:absolute;inset:0;display:grid;place-items:center}
+.su-row .app-ic .lg svg{width:62%;height:62%}
+.su-row .app-ic .lg.word i{font-style:normal;font-family:var(--d);font-size:1.3vh;line-height:.9;text-align:center;text-transform:uppercase}
+.su-row .app-ic .lg.word img{display:none}
+.su-row .dot{display:inline-block;width:1.4vh;height:1.4vh;background:#5a5a5a;margin-right:1.2vh}
+.su-row .dot.ok{background:#4E9A6E}
+:root{--acc:#337957}
+/* the PIN card: centred, edged in the person's colour, sized for across the room */
+#login .pin h3{font-size:4vh}
+#login .boxes{gap:1.6vh}
+#login .boxes i{width:5.8vh;height:5.8vh}
+#login .pad{grid-template-columns:repeat(3,7.4vh);gap:1.4vh}
+#login .pad button{height:7.4vh;font-size:3.4vh}
+#login .pad button.f{box-shadow:8px 8px 0 var(--c,#337957)}

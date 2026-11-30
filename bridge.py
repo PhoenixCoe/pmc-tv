@@ -18,8 +18,9 @@ Needs: python3-paho-mqtt and python3-websockets (sudo apt install python3-paho-m
     python3 bridge.py setup 192.168.1.50     first time: the TV's IP address
     python3 bridge.py                        run (pmc-tv-bridge.service does this at start-up)
     python3 bridge.py test                   connect, print what the TV sends for 20 seconds, then stop
+    python3 bridge.py set coe_server <url>   change a setting (coe_server, guide_nid, certfile, keyfile, client_id, app_name...)
 """
-import asyncio, json, os, re, socket, ssl, sys, threading, time, warnings
+import asyncio, datetime, html, html.parser, json, os, re, socket, ssl, sys, threading, time, urllib.error, urllib.parse, urllib.request, warnings
 from pathlib import Path
 
 try:
@@ -48,6 +49,10 @@ DEFAULTS = {
     'allow_buttons': ['Netflix', 'YouTube', 'Prime Video', 'Amazon', 'Disney+', 'BBC iPlayer', 'Freeview Play'],
     'block': ['Rakuten TV', 'Rakuten', 'VIDAA Free', 'VIDAA Store', 'Gaming', 'Amazon Alexa'],
     'streams': str(HOME / 'streams.m3u'),
+    'guide_nid': 64865,                # the TV guide region (see the setup steps)
+    'coe_server': '',                  # your Coe server address, the same one Coe's site uses
+    'coe_code': '',                    # only if your Coe server has an access code
+    'pick_delay': 7,                   # seconds an app takes to reach its "Who's watching?" screen
 }
 
 
@@ -86,6 +91,233 @@ def read_streams(path):
             out.append({'id': 's%d' % len(out), 'name': name or line.rsplit('/', 1)[-1], 'url': line, 'logo': logo})
             name, logo = None, ''
     return out
+
+
+
+# ---------------------------------------------------------------- Freeview channels and the TV guide
+# Channel numbers are the Freeview ones. The guide comes from Freely's public TV guide (the same data as freeview.co.uk),
+# matched by channel name. guide_nid picks the region (64865 is London; see the setup steps for yours).
+CHANNELS = [
+    (1, 'BBC One', ['bbc one']), (2, 'BBC Two', ['bbc two']), (3, 'ITV1', ['itv1', 'stv']), (4, 'Channel 4', ['channel 4']),
+    (5, 'Channel 5', ['channel 5', '5']), (6, 'ITV2', ['itv2']), (7, 'BBC Three', ['bbc three']), (9, 'BBC Four', ['bbc four']),
+    (10, 'ITV3', ['itv3']), (11, 'Sky Mix', ['sky mix']), (12, 'Quest', ['quest']), (13, 'E4', ['e4']), (14, 'Film4', ['film4']),
+    (15, 'Channel 4 +1', ['channel 4+1', 'channel 4 +1']), (17, 'Really', ['really']), (18, 'More4', ['more4']),
+    (19, 'U&Dave', ['u&dave', 'dave']), (20, 'Drama', ['u&drama', 'drama']), (23, 'Yesterday', ['u&yesterday', 'yesterday']),
+    (26, 'ITV4', ['itv4']), (201, 'CBBC', ['cbbc']), (202, 'CBeebies', ['cbeebies']), (231, 'BBC News', ['bbc news']), (232, 'BBC Parliament', ['bbc parliament']),
+]
+UA = 'Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 PMC-TV'
+
+
+def norm(s):
+    return re.sub(r'\s+', ' ', str(s).lower().replace('hd', '').strip())
+
+
+def http_get(url, limit=4_000_000, timeout=12, headers=None):
+    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'en-GB,en;q=0.9', **(headers or {})})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read(limit), r.geturl(), r.headers.get_content_charset() or 'utf-8'
+
+
+class Guide:
+    def __init__(self, nid):
+        self.nid = nid
+        self.events = {}        # channel number -> [(start, end, title, sub, image)]
+        self.got = 0
+
+    def fetch(self):
+        now = datetime.datetime.now(datetime.timezone.utc)
+        days = [now.replace(hour=0, minute=0, second=0, microsecond=0)]
+        if now.hour >= 20:
+            days.append(days[0] + datetime.timedelta(days=1))
+        found = {}
+        for d in days:
+            raw, _, _ = http_get(f'https://www.freely.co.uk/api/tv-guide?nid={self.nid}&start={int(d.timestamp())}', limit=12_000_000)
+            for svc in json.loads(raw).get('data', {}).get('programs', []):
+                num = self.match(svc.get('title', ''))
+                if num is None:
+                    continue
+                for e in svc.get('events', []):
+                    try:
+                        st = datetime.datetime.strptime(e['start_time'], '%Y-%m-%dT%H:%M:%S%z')
+                    except (KeyError, ValueError):
+                        continue
+                    found.setdefault(num, []).append((st.timestamp(), st.timestamp() + iso_dur(e.get('duration', 'PT0M')),
+                                                      e.get('main_title', ''), e.get('secondary_title', ''), e.get('image_url', '')))
+        for v in found.values():
+            v.sort()
+        if found:
+            self.events, self.got = found, time.time()
+        return bool(found)
+
+    @staticmethod
+    def match(title):
+        t = norm(title)
+        best = None
+        regional = ('bbc one', 'bbc two', 'itv1', 'stv')   # these carry a region after the name: "BBC One London"
+        for num, name, alias in CHANNELS:
+            for a in alias:
+                if t == a or (a in regional and t.startswith(a + ' ')):
+                    if not best or len(a) > best[1]:
+                        best = (num, len(a))
+        return best[0] if best else None
+
+    def now_next(self):
+        now = time.time()
+        out = []
+        for num, name, _ in CHANNELS:
+            ev = [e for e in self.events.get(num, []) if e[1] > now][:2]
+            pack = lambda e: {'title': e[2], 'sub': e[3], 'start': int(e[0]), 'end': int(e[1]), 'image': e[4]} if e else None
+            out.append({'number': num, 'name': name, 'now': pack(ev[0] if ev and ev[0][0] <= now else None),
+                        'next': pack(ev[1] if len(ev) > 1 and ev[0][0] <= now else (ev[0] if ev else None))})
+        return out
+
+
+def iso_dur(s):
+    m = re.fullmatch(r'P(?:\d+D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?', s or '')
+    return (int(m.group(1) or 0) * 3600 + int(m.group(2) or 0) * 60 + int(m.group(3) or 0)) if m else 0
+
+
+# ---------------------------------------------------------------- the PMC TV browser
+# Web pages can't be shown inside another page (most sites forbid it), so the Pi reads the page and sends PMC TV
+# its words, headings, pictures and links, which PMC TV lays out in its own style. Search uses DuckDuckGo.
+class Reader(html.parser.HTMLParser):
+    SKIP = {'title', 'script', 'style', 'noscript', 'svg', 'nav', 'footer', 'header', 'aside', 'form', 'button', 'iframe', 'template', 'select'}
+    BLOCK = {'p', 'div', 'section', 'article', 'li', 'h1', 'h2', 'h3', 'h4', 'blockquote', 'pre', 'td', 'figcaption', 'dd', 'dt', 'br', 'tr'}
+
+    def __init__(self, base):
+        super().__init__(convert_charrefs=True)
+        self.base, self.title, self.blocks, self.skip, self.cur, self.kind, self.link, self.in_title = base, '', [], 0, [], 'p', None, False
+
+    def flush(self):
+        parts = [p for p in self.cur if p[1].strip()]
+        self.cur = []
+        if not parts:
+            return
+        text = re.sub(r'\s+', ' ', ''.join(p[1] for p in parts)).strip()
+        if len(text) < 2:
+            return
+        spans = []
+        for href, t in parts:
+            t = re.sub(r'\s+', ' ', t)
+            if spans and spans[-1][0] == href:
+                spans[-1][1] += t
+            else:
+                spans.append([href, t])
+        self.blocks.append({'t': self.kind, 'spans': [{'x': t, 'href': h} if h else {'x': t} for h, t in spans if t]})
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == 'title':
+            self.in_title = True
+        if tag in self.SKIP:
+            self.skip += 1
+            return
+        if self.skip:
+            return
+        if tag in self.BLOCK:
+            self.flush()
+            self.kind = 'h' if tag in ('h1', 'h2') else 'h3' if tag in ('h3', 'h4') else 'li' if tag == 'li' else 'p'
+        if tag == 'a' and a.get('href') and not a['href'].startswith(('javascript:', '#', 'mailto:', 'tel:')):
+            self.link = urllib.parse.urljoin(self.base, a['href'])
+        if tag == 'img':
+            src = a.get('src') or a.get('data-src') or ''
+            if src.startswith('data:') or not src:
+                return
+            w = a.get('width', '')
+            if w.isdigit() and int(w) < 120:
+                return
+            self.flush()
+            self.blocks.append({'t': 'img', 'src': urllib.parse.urljoin(self.base, src), 'alt': a.get('alt', '')[:140]})
+
+    def handle_endtag(self, tag):
+        if tag == 'title':
+            self.in_title = False
+        if tag in self.SKIP:
+            self.skip = max(0, self.skip - 1)
+            return
+        if tag == 'a':
+            self.link = None
+        if tag in self.BLOCK:
+            self.flush()
+            self.kind = 'p'
+
+    def handle_data(self, d):
+        if self.in_title:
+            self.title += d
+        if not self.skip:
+            self.cur.append((self.link, d))
+
+
+def browse(url=None, q=None):
+    if q:
+        raw, final, cs = http_get('https://html.duckduckgo.com/html/?' + urllib.parse.urlencode({'q': q, 'kl': 'uk-en'}))
+        page = raw.decode(cs, 'ignore')
+        results = []
+        for m in re.finditer(r'<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)</a>.*?(?:class="result__snippet"[^>]*>(.*?)</a>)?', page, re.S):
+            href = html.unescape(m.group(1))
+            if 'uddg=' in href:
+                href = urllib.parse.unquote(re.search(r'uddg=([^&]+)', href).group(1))
+            if 'duckduckgo.com/y.js' in href:
+                continue                                   # adverts
+            strip = lambda s: html.unescape(re.sub(r'<[^>]+>', '', s or '')).strip()
+            results.append({'title': strip(m.group(2)), 'url': href, 'snippet': strip(m.group(3))[:220]})
+        return {'kind': 'search', 'q': q, 'title': q, 'results': results[:12]}
+    if not re.match(r'^https?://', url or ''):
+        url = 'https://' + (url or '').lstrip('/')
+    raw, final, cs = http_get(url)
+    r = Reader(final)
+    r.feed(raw.decode(cs, 'ignore'))
+    r.flush()
+    blocks, words = [], 0
+    for b in r.blocks:                                     # drop the tiny menu scraps that survive
+        if b['t'] == 'img' or len(''.join(s['x'] for s in b['spans'])) > 24 or any(s.get('href') for s in b['spans']):
+            blocks.append(b)
+        if len(blocks) > 400:
+            break
+    return {'kind': 'page', 'url': final, 'title': html.unescape(r.title.strip())[:140] or final, 'blocks': blocks}
+
+
+# ---------------------------------------------------------------- Coe
+def coe_stream(conf, messages, on_text):
+    """Ask the Coe server, the same way coe.pmcstudios.uk does, and pass the words back as they arrive."""
+    server = (conf.get('coe_server') or '').rstrip('/')
+    if not server:
+        raise RuntimeError('Coe needs its server address on the Pi (coe_server in bridge.json).')
+    system = ('You are Coe, the assistant built into PMC TV. You are speaking on a television, so answer in one to three short, '
+              'plain sentences with no lists, tables, code or links.')
+    body = json.dumps({'model': 'swift', 'stream': True, 'stream_options': {'include_usage': True}, 'max_completion_tokens': 400,
+                       'messages': [{'role': 'system', 'content': system}] + messages[-12:]}).encode()
+    head = {'content-type': 'application/json', 'Origin': 'https://coe.pmcstudios.uk', 'User-Agent': UA}
+    if conf.get('coe_code'):
+        head['x-coe-code'] = conf['coe_code']
+    req = urllib.request.Request(server + '/', data=body, headers=head, method='POST')
+    try:
+        res = urllib.request.urlopen(req, timeout=40)
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.loads(e.read()).get('error')
+        except Exception:
+            msg = None
+        raise RuntimeError(msg if isinstance(msg, str) else 'Coe could not answer (%s).' % e.code)
+    text = ''
+    for line in res:
+        line = line.decode('utf-8', 'ignore').strip()
+        if not line.startswith('data:'):
+            continue
+        d = line[5:].strip()
+        if d == '[DONE]':
+            break
+        try:
+            j = json.loads(d)
+        except ValueError:
+            continue
+        if j.get('error'):
+            raise RuntimeError(j['error'].get('message', 'Coe stopped.') if isinstance(j['error'], dict) else str(j['error']))
+        t = ((j.get('choices') or [{}])[0].get('delta') or {}).get('content')
+        if t:
+            text += t
+            on_text(text)
+    return text
 
 
 class TV:
@@ -201,13 +433,17 @@ class TV:
         elif topic.endswith('/applist'):
             if isinstance(data, list):
                 self.apps = data
-                self.on_event({'t': 'apps', 'list': [{'name': a.get('name'), 'id': a.get('appId') or a.get('url')} for a in data]})
+                self.on_event({'t': 'apps', 'list': [app_info(a) for a in data]})
         elif topic.endswith('/ui_service/state') or topic.endswith('/gettvstate'):
             if isinstance(data, dict):
                 self.on_event({'t': 'tvstate', 'data': data})
         elif 'sleep' in topic or topic.endswith('/tvsleep'):
             self.power = 'standby'
             self.on_event({'t': 'power', 'value': 'standby'})
+
+
+def app_info(a):
+    return {'name': a.get('name'), 'id': a.get('appId') or a.get('url'), 'icon': a.get('appIcon') or a.get('icon') or a.get('iconUrl') or ''}
 
 
 def tidy_source(s):
@@ -227,6 +463,7 @@ class Bridge:
         self.front = True           # PMC TV is believed to be in front
         self.last_relaunch = 0
         self.streams = read_streams(conf['streams'])
+        self.guide = Guide(conf.get('guide_nid', 64865))
 
     # TV -> PMC TV
     def from_tv(self, ev):
@@ -286,7 +523,7 @@ class Bridge:
         t = self.tv
         return {'t': 'state', 'tv': t.connected, 'volume': t.volume if t.volume is not None else 30, 'mute': t.mute,
                 'source': t.source, 'power': t.power, 'sources': [tidy_source(s) for s in t.sources],
-                'streams': self.streams, 'apps': [{'name': a.get('name')} for a in t.apps]}
+                'streams': self.streams, 'apps': [app_info(a) for a in t.apps], 'channels': self.guide.now_next()}
 
     # PMC TV -> TV
     async def handle(self, ws, path=None):
@@ -340,7 +577,28 @@ class Bridge:
             self.expect = ([n.lower() for n in names], time.time() + 15)
             self.front = False
             tv.launch(names)
+            pick = int(m.get('pick') or 0)
+            if 0 < pick <= 6:                               # choose the app's own profile for you: move to it and press OK
+                asyncio.get_running_loop().create_task(self.pick_profile(pick))
             return None
+        if t == 'guide':
+            return {'t': 'channels', 'list': self.guide.now_next()}
+        if t == 'browse':
+            rid = m.get('id')
+            try:
+                page = await asyncio.get_running_loop().run_in_executor(None, browse, m.get('url'), m.get('q'))
+                return {'t': 'page', 'id': rid, **page}
+            except Exception as e:
+                log('browse failed', e)
+                return {'t': 'page', 'id': rid, 'kind': 'error', 'url': m.get('url') or '', 'title': "This page didn't load"}
+        if t == 'coe':
+            rid, loop = m.get('id'), asyncio.get_running_loop()
+            send = lambda x: self.broadcast({'t': 'coe', 'id': rid, 'text': x})
+            try:
+                text = await loop.run_in_executor(None, coe_stream, self.c, m.get('messages') or [], send)
+                return {'t': 'coe', 'id': rid, 'text': text, 'done': True}
+            except Exception as e:
+                return {'t': 'coe', 'id': rid, 'error': str(e), 'done': True}
         if t == 'key':
             k = str(m.get('key', ''))
             if re.fullmatch(r'KEY_[A-Z0-9_]+', k):
@@ -356,6 +614,27 @@ class Bridge:
             tv.key('KEY_POWER')
             return None
         return {'t': 'error', 'msg': 'unknown command %s' % t}
+
+    async def pick_profile(self, n):
+        await asyncio.sleep(float(self.c.get('pick_delay', 7)))
+        for _ in range(n - 1):
+            self.tv.key('KEY_RIGHT')
+            await asyncio.sleep(.35)
+        self.tv.key('KEY_OK')
+
+    async def guide_loop(self):
+        while True:
+            try:
+                ok = await asyncio.get_running_loop().run_in_executor(None, self.guide.fetch)
+                if ok:
+                    log('TV guide updated')
+            except Exception as e:
+                log('TV guide failed:', e)
+            for _ in range(30):                             # every minute: what's on now; every 30 minutes: a fresh guide
+                self.broadcast({'t': 'channels', 'list': self.guide.now_next()})
+                await asyncio.sleep(60 if self.guide.got else 20)
+                if not self.guide.got:
+                    break
 
     async def tune(self, n):
         """Switch to the TV's own tuner, then key in the Freeview channel number."""
@@ -374,6 +653,7 @@ class Bridge:
     async def main(self):
         self.loop = asyncio.get_running_loop()
         self.tv.start()
+        asyncio.get_running_loop().create_task(self.guide_loop())
         log('PMC TV bridge on port', self.c['ws_port'], 'for TV', self.c['tv'])
         async with websockets.serve(self.handle, '0.0.0.0', int(self.c['ws_port']), ping_interval=20):
             while True:
@@ -427,6 +707,14 @@ if __name__ == '__main__':
             conf['client_id'] = args[2]
         save_conf(conf)
         print('Saved', CONF)
+        sys.exit(0)
+    if args and args[0] == 'set':                    # e.g. python3 bridge.py set coe_server https://...
+        if len(args) != 3 or args[1] not in DEFAULTS:
+            sys.exit('Usage: python3 bridge.py set <%s> <value>' % '|'.join(k for k in DEFAULTS))
+        v = args[2]
+        conf[args[1]] = int(v) if isinstance(DEFAULTS[args[1]], int) and v.isdigit() else (v.lower() in ('1', 'yes', 'true', 'on') if isinstance(DEFAULTS[args[1]], bool) else v)
+        save_conf(conf)
+        print('Saved', args[1])
         sys.exit(0)
     if not conf['tv']:
         sys.exit('No TV address yet. Run: python3 bridge.py setup <TV IP address>')

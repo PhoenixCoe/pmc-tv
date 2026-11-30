@@ -1,23 +1,12 @@
-/* PMC TV first-time setup: Hello, Wi-Fi, your profile, PMC ID, your apps, your TV.
+/* PMC TV first-time setup: Hello, the TV link, your profile, your apps.
    One wide card over the waves. Works with the TV remote, a keyboard, a controller or a mouse. */
 const PMCSetup = (() => {
   const S = window.PMCSYS;
   const el = document.getElementById('setup'), wide = el.querySelector('.wide');
   const txt = el.querySelector('.say .txt'), acts = el.querySelector('.say .acts'), noteEl = el.querySelector('.say .note');
   const stepsEl = el.querySelector('.steps'), doEl = el.querySelector('.do');
-  const STEPS = ['hello', 'wifi', 'profile', 'pmcid', 'apps', 'tv'];
+  let STEPS = ['hello', 'link', 'profile', 'apps'];
   const COLOURS = ['#337957', '#B49A57', '#B4503F', '#E58B7A', '#4E9A6E', '#5B7DB1', '#8A6BB1'];
-  const APPS = [
-    { id: 'youtube', name: 'YouTube', colour: '#B4503F', on: true },
-    { id: 'netflix', name: 'Netflix', colour: '#8E2F2A', note: '720p' },
-    { id: 'iplayer', name: 'BBC iPlayer', colour: '#E58B7A', on: true },
-    { id: 'itvx', name: 'ITVX', colour: '#5B7DB1', note: 'May not play' },
-    { id: 'spotify', name: 'Spotify', colour: '#4E9A6E', on: true },
-    { id: 'applemusic', name: 'Apple Music', colour: '#8A6BB1' },
-    { id: 'photos', name: 'Photos', colour: '#B49A57', on: true },
-    { id: 'browser', name: 'Browser', colour: '#3a3a3a', on: true },
-  ];
-  const DEMO_NETS = [{ ssid: 'Coe House', signal: 82, secure: true }, { ssid: 'BT-Hub-7731', signal: 61, secure: true }, { ssid: 'Guest', signal: 40, secure: false }];
 
   const ICON = {
     wifi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M3 9a13 13 0 0 1 18 0M6.5 12.5a8 8 0 0 1 11 0M10 16a3 3 0 0 1 4 0"/><rect x="11" y="18.5" width="2" height="2" fill="currentColor" stroke="none"/></svg>',
@@ -27,7 +16,8 @@ const PMCSetup = (() => {
     del: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" style="width:2.8vh;height:2.8vh"><path d="M9 5h12v14H9l-6-7z"/><path d="M12 9l6 6M18 9l-6 6"/></svg>',
   };
 
-  let st, grid = [], fr = 0, fc = 0, mode = null, typing = null, pin = null, hintTimer = null, nets = [], netState = null;
+  let st, grid = [], fr = 0, fc = 0, mode = null, typing = null, pin = null, hintTimer = null, adding = false;
+  const APPS = PMCApps.CATALOGUE, START_APPS = ['youtube', 'netflix', 'iplayer', 'itvx', 'channel4', 'disney', 'prime', 'spotify'];
 
   // ---- small helpers ----------------------------------------------------------------------
   const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -157,33 +147,22 @@ const PMCSetup = (() => {
       doEl.innerHTML = '';
       const ok = focusable(h('div', 'su-ok', 'OK'), next);
       doEl.appendChild(ok); setGrid([[ok]]);
-      clearTimeout(hintTimer);
-      hintTimer = setTimeout(() => { if (st.step === 0) note('No remote working? Plug a USB keyboard into the Pi and press Enter.', true); }, 30000);
     },
 
-    async wifi(instant, keep) {
-      clearTimeout(hintTimer);
-      const skip = btn('Skip for now', next, true);
-      if (!keep) {
-        await frame('Wi-Fi', 'Looking for networks', [], instant);
-        doEl.innerHTML = '';
-        netState = await S.api('/net');
-        if (netState && netState.online) {
-          await frame('Wi-Fi', netState.ethernet ? 'You’re connected by cable.' : 'You’re already online.', [btn('Next', next)], true);
-          doEl.innerHTML = ''; return setGrid([[acts.firstChild]]);
-        }
-        const list = netState && netState.managed ? await S.api('/wifi') : null;
-        nets = list && list.networks && list.networks.length ? list.networks : DEMO_NETS;
-      }
-      await frame('Wi-Fi', 'Pick your network.', [skip], true);
+    // can PMC TV reach the Pi bridge, and can the Pi reach the TV?
+    async link(instant) {
+      const B = HardwareBridge, s = B.state;
+      const ok = s.online && s.tv;
+      const lead = ok ? 'PMC TV is linked to your TV.' : !s.online ? 'PMC TV can’t find the Pi bridge.' : 'The Pi is there, but your TV isn’t answering it.';
+      const nextBtn = btn(ok ? 'Next' : 'Skip for now', next, !ok);
+      const again = btn('Try again', () => { note('Looking', true); B.connect(true); setTimeout(() => RENDER.link(true), 2500); });
+      await frame('Your TV', lead, ok ? [nextBtn] : [again, nextBtn], instant);
       doEl.innerHTML = '';
-      const wrap = h('div', 'rows'), rows = [];
-      nets.forEach(n => {
-        const r = focusable(h('div', 'su-row', `${ICON.wifi}${esc(n.ssid)}<span class="end">${n.secure ? ICON.lock : ''}</span>`), () => pickNet(n));
-        wrap.appendChild(r); rows.push([r]);
-      });
+      const row = (k, v, good) => h('div', 'su-row', `<span class="lab">${k}</span><span class="end"><span class="dot${good ? ' ok' : ''}"></span>${v}</span>`);
+      const wrap = h('div', 'rows');
+      wrap.append(row('Pi bridge', s.online ? 'Linked' : 'Not found', s.online), row('TV', s.tv ? 'Answering' : 'Not answering', s.tv));
       doEl.appendChild(wrap);
-      setGrid([...rows, [skip]], keep ? st.returnRow : 0);
+      setGrid([ok ? [nextBtn] : [again, nextBtn]]);
     },
 
     async profile(instant, keep) {
@@ -216,50 +195,21 @@ const PMCSetup = (() => {
       setGrid([[nameRow], [colourRow], [pinRow], [nextBtn]], keep ? st.returnRow : 0);         // back to the row you came from
     },
 
-    async pmcid(instant) {
-      await frame('PMC ID', 'Scan with your phone to link your PMC ID. You can do this later too.', [btn('Skip', next, true)], instant);
-      doEl.innerHTML = '';
-      const r = await S.api('/pmcid/code');
-      const code = (r && r.code) || Math.random().toString(36).slice(2, 8).toUpperCase();
-      const qr = qrcode(0, 'M'); qr.addData(`https://id.pmcstudios.uk/tv?code=${code}`); qr.make();
-      const box = h('div', 'su-qr', qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }));
-      doEl.append(box, h('div', 'su-code', code));
-      setGrid([[acts.firstChild]]);
-    },
-
     async apps(instant) {
       await frame('Your apps', 'These go on your home screen.', [], instant);
       const nextBtn = btn('Next', saveApps); acts.appendChild(nextBtn);
       doEl.innerHTML = '';
       const wrap = h('div', 'rows'), rows = [];
       APPS.forEach(a => {
-        const r = focusable(h('div', 'su-row', `<span class="ic" style="--a:${a.colour}">${ICON.play}</span>${a.name}<span class="end">${a.note ? `<span class="small">${a.note}</span>` : ''}<span class="tick"></span></span>`), () => {
+        const r = focusable(h('div', 'su-row', `<span class="ic app-ic" style="--a:${a.bg};--fg2:${a.fg}">${PMCApps.logo(a, '62%')}</span>${a.name}<span class="end"><span class="tick"></span></span>`), () => {
           st.apps.has(a.id) ? st.apps.delete(a.id) : st.apps.add(a.id); PMCSound.play('digit'); paintTick(r, a);
         });
-        r.style.minHeight = '5.8vh'; paintTick(r, a); wrap.appendChild(r); rows.push([r]);
+        paintTick(r, a); wrap.appendChild(r);
+        if (rows.length && rows[rows.length - 1].length < 2) rows[rows.length - 1].push(r); else rows.push([r]);   // two columns
       });
+      wrap.classList.add('two');
       doEl.appendChild(wrap);
       setGrid([...rows, [nextBtn]]);
-    },
-
-    async tv(instant) {
-      await frame('Your TV', 'Last thing.', [], instant);
-      const done = btn('Done', finish); acts.appendChild(done);
-      doEl.innerHTML = '';
-      const wrap = h('div', 'rows');
-      const power = focusable(h('div', 'su-row', `On and off with PMC TV<span class="end"><span class="toggle"></span></span>`), () => {
-        st.cecPower = !st.cecPower; PMCSound.play('digit'); paintPower(); S.api('/system', { cecPower: st.cecPower });
-      });
-      const paintPower = () => power.querySelector('.toggle').classList.toggle('on', st.cecPower);
-      const vol = focusable(h('div', 'su-row', `Volume<span class="end"><span class="slider"><i></i></span></span>`), () => PMCSound.play('wake'), dc => {
-        const v = Math.max(0, Math.min(100, st.volume + dc * 5)); if (v === st.volume) return;
-        st.volume = v; paintVol(); S.api('/volume', { level: v }).then(() => PMCSound.play('move'));
-        if (!S.ON_PI) PMCSound.play('move');
-      });
-      const paintVol = () => { vol.querySelector('.slider i').style.width = st.volume + '%'; };
-      paintPower(); paintVol();
-      wrap.append(power, vol); doEl.appendChild(wrap);
-      setGrid([[power], [vol], [done]]);
     },
   };
 
@@ -267,32 +217,21 @@ const PMCSetup = (() => {
   function paintTick(r, a) { const t = r.querySelector('.tick'), on = st.apps.has(a.id); t.classList.toggle('on', on); t.innerHTML = on ? ICON.tick : ''; }
 
   // ---- actions ----------------------------------------------------------------------------
-  function pickNet(n) {
-    if (!n.secure) return connect(n, '');
-    startTyping({ kind: 'password', max: 63, value: '',
-      field: h('div', 'su-row', `${ICON.wifi}<span class="val"></span><i class="caret"></i>`),
-      paint() { typing.field.querySelector('.val').textContent = typing.value ? '•'.repeat(typing.value.length) : esc(n.ssid); },
-      done() { connect(n, typing.value); } });
-  }
-  async function connect(n, password) {
-    note('Connecting', true);
-    const managed = netState && netState.managed;
-    const r = managed ? await S.api('/wifi/connect', { ssid: n.ssid, password }) : { ok: !n.secure || password.length >= 8 };
-    if (r && r.ok) { note(''); next(); return; }
-    PMCSound.play('wrong'); note('That password didn’t work. Try again.');
-    if (typing) { typing.value = ''; typing.paint(); }
-  }
   async function saveProfile() {
     const p = st.profile;
     if (!p.name) { PMCSound.play('wrong'); note('Your profile needs a name.'); return; }
     const r = await S.api('/profiles/create', { name: p.name, colour: p.colour, pin: p.pin });
-    if (r && !r.ok) { PMCSound.play('wrong'); note(r.error === 'taken' ? 'Someone already has that name.' : 'That name can only use letters, numbers and spaces.'); return; }
-    st.profileId = r ? r.id : 'demo-' + p.name.toLowerCase();
+    if (!r) { PMCSound.play('wrong'); note('That didn’t save. Try again.'); return; }
+    if (!r.ok) { PMCSound.play('wrong'); note(r.error === 'taken' ? 'Someone already has that name.' : 'That name can only use letters, numbers and spaces.'); return; }
+    st.profileId = r.id;
+    if (adding) { adding = false; return S.added(r.id); }
     next();
   }
-  async function saveApps() { if (st.profileId) await S.api('/profiles/apps', { id: st.profileId, apps: [...st.apps] }); next(); }
-  async function finish() {
-    await S.api('/system', { setupDone: true, cecPower: st.cecPower });
+  async function saveApps() {
+    const dock = ['livetv', ...APPS.map(a => a.id).filter(id => st.apps.has(id))];
+    if (st.profileId) await S.api('/profiles/apps', { id: st.profileId, apps: dock });
+    try { localStorage.setItem('pmc-tv-dock-' + st.profileId, JSON.stringify(dock)); } catch (e) {}
+    await S.api('/system', { setupDone: true });
     S.finish(st.profileId);
   }
 
@@ -325,9 +264,17 @@ const PMCSetup = (() => {
   }
 
   function start() {
-    st = { step: 0, profile: { name: '', colour: COLOURS[0], pin: null }, apps: new Set(APPS.filter(a => a.on).map(a => a.id)), cecPower: true, volume: 45, profileId: null };
+    STEPS = ['hello', 'link', 'profile', 'apps']; adding = false;
+    st = { step: 0, profile: { name: '', colour: COLOURS[0], pin: null }, apps: new Set(START_APPS), profileId: null };
     S.tint(COLOURS[0]);
     go(0, true);
+  }
+
+  // adding someone later, from Settings: only the profile step
+  function addPerson() {
+    STEPS = ['profile']; adding = true;
+    st = { step: 0, profile: { name: '', colour: COLOURS[1], pin: null }, apps: new Set(START_APPS), profileId: null };
+    S.tint(COLOURS[1]); go(0, true);
   }
 
   // for previews: show a step straight away, optionally mid-typing
@@ -335,11 +282,10 @@ const PMCSetup = (() => {
     if (!st) start();
     Object.assign(st.profile, opts.profile || {});
     await go(STEPS.indexOf(step), true);
-    if (opts.type && step === 'wifi') { pickNet(nets[0]); typing.value = opts.type; typing.paint(); }
     if (opts.type && step === 'profile') { grid[0][0]._act(); typing.value = opts.type; typing.paint(); }
     if (opts.pin && step === 'profile') { fr = 2; fc = 0; grid[2][0]._act(); '12'.split('').forEach(pinKey); }
     if (opts.focus != null) { fr = opts.focus; fc = 0; paint(); }
   }
 
-  return { start, key, show, APPS };
+  return { start, key, show, addPerson, get adding() { return adding; }, APPS };
 })();

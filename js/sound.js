@@ -2,14 +2,14 @@
    System sounds (boot, shutdown, rest, wake) are a few low bell notes heard through a warm filter.
    Interface sounds (move, select, back, digit, wrong) are tiny muted taps. */
 const PMCSound = (() => {
-  let live = null, lastTap = 0;
+  let live = null, lastTap = 0, level = 1;   // level: the menu-sound setting; 0 while the TV is muted
   const SYS_LEVEL = 3.5, UI_LEVEL = 9;
 
   function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296) * 2 - 1; }
 
   // one chain for everything: a warm low-pass (the muffle) into a small room, then a gentle limiter
   function bus(c) {
-    const out = c.createGain(); out.gain.value = 1;
+    const out = c.createGain(); out.gain.value = level;
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -8; comp.knee.value = 6; comp.ratio.value = 4; comp.attack.value = .004; comp.release.value = .2;
     out.connect(comp).connect(c.destination);
     const len = Math.floor(c.sampleRate * 1.6), ir = c.createBuffer(2, len, c.sampleRate);
@@ -22,7 +22,7 @@ const PMCSound = (() => {
     // loudness: system sounds about 3.5 times, interface taps about 9 times what they were
     const lvl = (g, to) => { const x = c.createGain(); x.gain.value = g; x.connect(to); return x; };
     sys.out.connect(lvl(SYS_LEVEL, out)); sys.rev.connect(lvl(SYS_LEVEL, rev)); ui.out.connect(lvl(UI_LEVEL, out)); ui.rev.connect(lvl(UI_LEVEL, rev));
-    return { sys, ui };
+    return { sys, ui, out };
   }
 
   // a soft bell: gentle attack, short decay, almost no overtones
@@ -81,7 +81,9 @@ const PMCSound = (() => {
     } catch (e) { return 0; }
   }
 
+  function setLevel(v) { level = v; if (live) live.b.out.gain.setTargetAtTime(v, live.c.currentTime, .02); }
   function play(kind, delay = 0) {
+    if (level === 0 && kind !== 'boot') return;
     try {
       if (TAPS.has(kind)) { const n = performance.now(); if (n - lastTap < 45) return; lastTap = n; }   // holding a key never machine-guns
       if (!live) { const c = new AudioContext({ latencyHint: 'interactive' }); live = { c, b: bus(c) }; }
@@ -107,5 +109,5 @@ const PMCSound = (() => {
     return btoa(bin);
   }
 
-  return { play, prime, renderWav };
+  return { play, prime, renderWav, setLevel, get level() { return level; } };
 })();

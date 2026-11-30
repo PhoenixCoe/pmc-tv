@@ -26,7 +26,7 @@ jobs:
         run: |
           for f in js/*.js; do node --check "$f"; done
           python3 -m py_compile pmc-tv-service.py bridge.py
-          bash -n pmc-tv-kiosk.sh
+          bash -n install.sh
           bash -n pmc-tv-update.sh
 
       - name: Build the site
@@ -41,7 +41,7 @@ jobs:
 
       - name: Package for the Pi
         run: |
-          zip -qr pmc-tv.zip index.html css js fonts logos img pmc-tv-service.py bridge.py pmc-tv-kiosk.sh pmc-tv-update.sh VERSION
+          zip -qr pmc-tv.zip index.html css js fonts logos img pmc-tv-service.py bridge.py install.sh pmc-tv-update.sh VERSION
 
       - uses: softprops/action-gh-release@v3
         with:
