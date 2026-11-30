@@ -622,3 +622,5 @@ body[data-idle] #home .page{filter:none;opacity:.72;transition:opacity 5s}
 #home .menu .mi{position:relative}
 #home .menu .mi .badge,#home.inmenu .menu .mi .badge{top:calc(.2*var(--v));right:calc(2.4*var(--v))}
 #home .menu .mi .badge,#home.inmenu .menu .mi .badge{right:auto;left:calc(50% + calc(1*var(--v)))}
+#home .menu .mi.sw{display:none}
+#home[data-many="1"] .menu .mi.sw{display:flex}

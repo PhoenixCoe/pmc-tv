@@ -29,6 +29,7 @@ const PMCHome = (() => {
       <button class="mi" data-go="search">${I('search')}<span class="t">Search</span></button>
       <button class="mi" data-go="apps">${I('apps')}<span class="t">Apps</span></button>
       <button class="mi coe" data-go="coe"><img src="logos/coe-star.svg" alt=""><span class="t">Coe</span></button>
+      <button class="mi sw" data-go="switch">${I('users')}<span class="t">Switch person</span></button>
       <button class="mi" data-go="notes">${I('bell')}<span class="t">Notifications</span><i class="badge"></i></button>
       <button class="mi" data-go="settings">${I('gear')}<span class="t">Settings</span></button>
     </aside>
@@ -100,6 +101,23 @@ const PMCHome = (() => {
     tick();
   }
   const kids = () => look().kids === 'On';
+  const many = () => (PMCSYS.profiles() || []).length > 1;
+  // the first person is the owner. Everyone else (and the guest) cannot change the TV itself.
+  const isOwner = () => { const ps = PMCSYS.profiles() || [], p = PMCSYS.current(); return !p || !ps.length || ps[0].id === p.id; };
+  const OWNER_ONLY = ['People', 'Inputs', 'Network', 'Power', 'System'];
+  const todayKey = id => 'pmc-tv-used-' + id + '-' + new Date().toISOString().slice(0, 10);
+  const limitOf = id => { try { return +(JSON.parse(localStorage.getItem('pmc-tv-look-' + id)) || {}).limit || 0; } catch (e) { return 0; } };
+  const usedToday = id => +localStorage.getItem(todayKey(id)) || 0;
+  const LIMITS = [['No limit', 0], ['30 minutes', 30], ['1 hour', 60], ['2 hours', 120], ['3 hours', 180]];
+  let timeUp = false;
+  function limitCheck(add) {
+    const p = PMCSYS.current(); if (!p || !kids() || !limitOf(p.id)) return;
+    if (add) { try { localStorage.setItem(todayKey(p.id), String(usedToday(p.id) + add)); } catch (e) {} }
+    if (usedToday(p.id) < limitOf(p.id) || timeUp) return;
+    timeUp = true;
+    nd.ask('That’s all the TV for today', 'Your time is up. Ask for more tomorrow.', [{ t: many() ? 'Switch person' : 'Rest', main: 1, run: () => { timeUp = false; PMCSYS.go(many() ? 'login' : 'rest'); } }]);
+  }
+  setInterval(() => { if (document.hidden) return; limitCheck(0.5); }, 30000);
   const KIDS_HIDE = ['settings', 'apps', 'search', 'coe', 'notes'];
   const moving = () => look().bg === 'Moving waves';
   const plain = () => look().bg === 'Plain';
@@ -142,7 +160,7 @@ const PMCHome = (() => {
   function move(dx, dy) {
     if (zone === 'menu') {
       if (dx > 0) { if (!rows.length) return; zone = 'page'; snd('move'); return paint(); }
-      if (dy) { let to = menuF + dy; while (to >= 0 && to < menu.length && (menu[to].dataset.go === 'profile' || (kids() && KIDS_HIDE.includes(menu[to].dataset.go)))) to += dy; if (to >= 0 && to < menu.length && to !== menuF) { menuF = to; snd('move'); paint(); } }
+      if (dy) { let to = menuF + dy; while (to >= 0 && to < menu.length && (menu[to].dataset.go === 'profile' || (menu[to].dataset.go === 'switch' && !many()) || (kids() && KIDS_HIDE.includes(menu[to].dataset.go)))) to += dy; if (to >= 0 && to < menu.length && to !== menuF) { menuF = to; snd('move'); paint(); } }
       return;
     }
     if (dx) {
@@ -205,7 +223,8 @@ const PMCHome = (() => {
       if (other.length) groups.push(['More', other]);
       if (!groups.length) groups.push(['Apps', []]);
       groups[groups.length - 1][1].push(null);
-      $('.tiles', root).innerHTML = `<div class="sec">Quick access</div><div class="grid strip">${liveT}${inputs.map(inTile).join('')}</div>` +
+      const cw = A.recent().map(r => r.kind === 'app' ? (A.byId(r.id) && !(kids() && r.id === 'browser') && A.available(A.byId(r.id)) ? tile(A.byId(r.id)) : '') : r.kind === 'input' ? (() => { const x = (B.state.sources || []).find(q => String(q.id) === String(r.id)); return x ? inTile(devOf(x)) : ''; })() : '').filter(Boolean).slice(0, 6);
+      $('.tiles', root).innerHTML = (cw.length ? `<div class="sec">Continue watching</div><div class="grid aps rec">${cw.join('')}</div>` : '') + `<div class="sec">Quick access</div><div class="grid strip">${liveT}${inputs.map(inTile).join('')}</div>` +
         groups.map(([n, l]) => `<div class="sec">${esc(n)}</div><div class="grid aps">${l.map(a => a ? tile(a) : addT).join('')}</div>`).join('');
       setRows($$('.tiles .grid', root).flatMap(g => byRows($$('.tile', g))));
     },
@@ -312,7 +331,7 @@ const PMCHome = (() => {
     press(el);
     const s = B.state.sources.find(x => String(x.id) === String(id)); if (!s) return;
     if (!B.setSource(id)) { snd('wrong'); return toast('Your TV isn’t linked yet.'); }
-    snd('select'); root.classList.add('leaving');
+    snd('select'); A.used({ kind: 'input', id: String(id), name: s.name }); root.classList.add('leaving');
   }
   function tune(n, el) {
     press(el);
@@ -468,8 +487,9 @@ const PMCHome = (() => {
     ] });
     c.push({ name: 'People', icon: 'users', help: 'Who uses this TV. Each person has their own home, colours and PIN.', rows: [
       ...(many ? [{ k: 'Switch person', help: 'Go back to who’s watching.', act: () => PMCSYS.go('login') }] : []),
-      ...(PMCSYS.profiles() || []).map(p => ({ k: p.name, help: 'Rename, change colour, set a PIN or remove.', info: p.hasPin ? 'PIN on · Manage' : 'Manage', act: () => managePerson(p) })),
+      ...(PMCSYS.profiles() || []).filter(p => p.id !== 'guest').map(p => ({ k: p.name, help: 'Rename, change colour, set a PIN or remove.', info: p.hasPin ? 'PIN on · Manage' : 'Manage', act: () => managePerson(p) })),
       { k: 'Add a person', help: 'Make a new person with their own home.', act: () => PMCSYS.addPerson() },
+      { k: 'Guest', help: 'A visitor who can watch but not change the TV. Everything they do is wiped when they leave.', toggle: true, value: guestOn(), act: () => setGuest(!guestOn()) },
     ] });
     const ins = s.tv ? s.sources.filter(x => x.name !== 'TV').map(devOf) : [];
     if (ins.length) c.push({ name: 'Inputs', icon: 'device', help: 'Name, hide or change the icon of your TV’s inputs.', rows: ins.map(x => ({ k: x.name, help: 'Rename it, change its icon, or hide it from your home.', info: (x.hidden ? 'Hidden · ' : '') + (x.label || 'Manage'), act: () => manageInput(x) })) });
@@ -498,7 +518,7 @@ const PMCHome = (() => {
     return c;
   }
   function buildSettings() {
-    cats = CATS(); cat = Math.min(cat, cats.length - 1);
+    cats = CATS().filter(c => isOwner() || !OWNER_ONLY.includes(c.name)); cat = Math.min(cat, cats.length - 1);
     $('.cats', root).innerHTML = cats.map((c, i) => `<button class="cat${i === cat ? ' sel' : ''}" data-c="${i}"><span>${c.name}</span>${I('right', '2.4vh')}</button>`).join('');
     { const o = $('.opts', root); if (o._in !== inOpts || o._cat !== cat) { o._in = inOpts; o._cat = cat; o._y = 0; o.style.transform = ''; } }
     { const pg = $('.p-settings', root); pg.classList.toggle('insec', inOpts); $('h1', pg).textContent = inOpts ? cats[cat].name : 'Settings'; }
@@ -642,10 +662,10 @@ const PMCHome = (() => {
     const el = $('.browser', root), addr = $('.addr', el), view = $('.bview', el), pg = $('.bpage', el), acts = $('.bacts', el), nav = $('.bnav', el);
     let isOpen = false, hist = [], fwd = [], cur = null, items = [], nbar = 1, ai = 0, fi = 0, y = 0, loading = false;
     const pid = () => (PMCSYS.current() && PMCSYS.current().id) || 'all';
-    const HKEY = 'pmc-tv-history', BKEY = () => 'pmc-tv-bm-' + pid(), ZKEY = 'pmc-tv-bzoom';
+    const HKEY = () => 'pmc-tv-history-' + pid(), BKEY = () => 'pmc-tv-bm-' + pid(), ZKEY = 'pmc-tv-bzoom';
     const DEF_BM = [{ title: 'BBC News', url: 'https://www.bbc.co.uk/news' }, { title: 'BBC Weather', url: 'https://www.bbc.co.uk/weather' }, { title: 'Wikipedia', url: 'https://en.wikipedia.org' }, { title: 'BBC Bitesize', url: 'https://www.bbc.co.uk/bitesize' }];
-    const recent = () => jget(HKEY, []);
-    const remember = (u, t) => { const r = recent().filter(x => x.url !== u); r.unshift({ url: u, title: t }); jset(HKEY, r.slice(0, 8)); };
+    const recent = () => jget(HKEY(), []);
+    const remember = (u, t) => { const r = recent().filter(x => x.url !== u); r.unshift({ url: u, title: t }); jset(HKEY(), r.slice(0, 8)); };
     const marks = () => jget(BKEY(), null) || DEF_BM;
     const saveMarks = m => jset(BKEY(), m);
     const zoom = () => jget(ZKEY, 1);
@@ -1058,6 +1078,12 @@ const PMCHome = (() => {
     if (r && r.ok) { snd('select'); return afterPeople(ok); }
     snd('wrong'); toast(ERR[r && r.error] || 'That didn’t work.');
   }
+  const wipeGuest = () => { if (PMCSYS.wipeGuest) PMCSYS.wipeGuest(); };
+  const guestOn = () => (PMCSYS.profiles() || []).some(p => p.id === 'guest');
+  async function setGuest(on) {
+    const r = on ? await PMCSYS.api('/profiles/create', { name: 'Guest', colour: '#6B7280' }) : await PMCSYS.api('/profiles/delete', { id: 'guest', auth: '' });
+    if (r && r.ok) { snd('select'); wipeGuest(); await afterPeople(on ? 'Guest is on' : 'Guest is off'); } else { snd('wrong'); toast('That didn’t work.'); }
+  }
   function managePerson(p) {
     nd.ask(p.name, p.hasPin ? 'PIN is on' : 'No PIN', [
       { t: 'Rename', main: 1, run: () => pinThen(p, 'Their PIN', a => osk.open({ keys: 'text', at: 'mid', title: 'New name', value: p.name, okLabel: 'Save', max: 16, done: v => v && change(p, a, { name: v }, 'Renamed') })) },
@@ -1066,6 +1092,7 @@ const PMCHome = (() => {
           [{ t: p.hasPin ? 'New PIN' : 'Set a PIN', main: 1, run: () => osk.open({ keys: 'ip', at: 'mid', title: '4 numbers', okLabel: 'Save', max: 4, done: v => change(p, a, { pin: (v || '').replace(/\D/g, '') }, 'PIN saved') }) },
            ...(p.hasPin ? [{ t: 'Turn PIN off', run: () => change(p, a, { pin: null }, 'PIN off') }] : []), { t: 'Back' }])) },
       { t: kidsOf(p.id) ? 'Kids mode: on' : 'Kids mode: off', run: () => nd.ask('Kids mode for ' + p.name, kidsOf(p.id) ? 'Turn it off to give them the full TV again.' : 'Only Home and Live TV. No settings, store, browser or leaving PMC TV. Give yourself a PIN first.', [{ t: kidsOf(p.id) ? 'Turn off' : 'Turn on', main: 1, run: () => { setLookFor(p.id, 'kids', kidsOf(p.id) ? 'Off' : 'On'); toast('Kids mode ' + (kidsOf(p.id) ? 'off' : 'on') + ' for ' + p.name); keepRow(); } }, { t: 'Cancel' }]) },
+      ...(kidsOf(p.id) ? [{ t: 'Daily limit: ' + (LIMITS.find(x => x[1] === limitOf(p.id)) || LIMITS[0])[0], run: () => nd.ask('Daily time for ' + p.name, 'The TV stops for them when it runs out. It starts again tomorrow.', LIMITS.map(([n, m]) => ({ t: n, run: () => { try { const k = 'pmc-tv-look-' + p.id, l = JSON.parse(localStorage.getItem(k)) || {}; l.limit = m; localStorage.setItem(k, JSON.stringify(l)); } catch (e) {} snd('select'); toast(m ? 'Limit set' : 'No limit'); keepRow(); } }))) }] : []),
       { t: 'Remove', run: () => nd.ask('Remove ' + p.name + '?', 'Their home screen and settings are deleted. This can’t be undone.', [
           { t: 'Keep them', main: 1 },
           { t: 'Remove', run: () => pinThen(p, 'Their PIN', async a => {
@@ -1092,6 +1119,7 @@ const PMCHome = (() => {
         if ((PMCSYS.profiles() || []).length > 1) return PMCSYS.go('login');
         inOpts = false; cat = Math.max(0, CATS().findIndex(c => c.name === 'People')); return show('settings', { fresh: true });
       }
+      if (g === 'switch') { snd('select'); return PMCSYS.go('login'); }
       if (g === 'coe') { snd('select'); return coe.show(); }
       snd('select'); if (g === 'settings') inOpts = false;
       return show(g, { fresh: g !== page });
@@ -1239,7 +1267,9 @@ const PMCHome = (() => {
     root.classList.remove('leaving');
     const p = PMCSYS.current();
     if (p) { PMCSYS.paint($('.menu .pfp', root), p); $('.menu .who', root).textContent = p.name; }
+    root.dataset.many = many() ? '1' : '';
     applyLook(); paintVolume(B.state); paintLink();
+    limitCheck(0);
     const first = !page;
     show(page || (look().start === 'Live TV' ? 'livetv' : 'home'));
     if (first) { zone = rows.length ? 'page' : 'menu'; paint(); }

@@ -40,7 +40,9 @@
     const r = await api('/profiles/unlock', { id: p.id, pin });
     return !!(r && r.ok);
   }
-  function remember(p) { current = p; api('/profiles/last', { id: p.id }); try { localStorage.setItem('pmc-tv-last', p.id); } catch (e) {} }
+  // the guest leaves nothing behind: its home, history, bookmarks and settings are cleared when anyone else signs in
+  function wipeGuest() { try { Object.keys(localStorage).filter(k => k.startsWith('pmc-tv-') && /-guest(-|$)/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  function remember(p) { if (current && current.id === 'guest' && p.id !== 'guest') wipeGuest(); current = p; api('/profiles/last', { id: p.id }); try { localStorage.setItem('pmc-tv-last', p.id); } catch (e) {} }
   const needsPicker = () => profiles.length > 1;
 
   // picture colours: dots a darker shade on light colours, a lighter shade on dark ones
@@ -423,7 +425,7 @@
 
   // ---- what setup needs from the system ---------------------------------------------------
   window.PMCSYS = {
-    api, ON_PI, go, shade, paint, current: () => current, profiles: () => profiles,
+    api, ON_PI, go, shade, paint, wipeGuest, current: () => current, profiles: () => profiles,
     tint(hex) { tintTo = toLab(rgb(hex)); document.documentElement.style.setProperty('--ec', hex); },
     addPerson() { addingPerson = true; go('setup'); },
     reload: () => loadProfiles(),
