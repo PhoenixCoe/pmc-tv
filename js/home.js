@@ -80,7 +80,7 @@ const PMCHome = (() => {
   const SOUNDS = { Off: 0, Low: .45, Medium: 1, High: 1.6 };
   const SAVER = [5, 10, 15, 30, 0], OFF = [15, 30, 60, 0];
   const lkey = () => 'pmc-tv-look-' + (PMCSYS.current()?.id || 'all');
-  function look() { let l = {}; try { l = JSON.parse(localStorage.getItem(lkey())) || {}; } catch (e) {} return { theme: 'Green', bg: 'Plain', sounds: 'Medium', saver: 10, off: 15, size: 'Normal', safe: 'Normal', motion: 'Full', clock: '24 hour', showclock: 'On', kids: 'Off', pop: 'On', devnote: 'On', contrast: 'Normal', names: 'When selected', hints: 'On', inputs: 'On', cols: '5', start: 'Home', ltab: 'Channels', shift: 'On', dim: 'On', ...l }; }
+  function look() { let l = {}; try { l = JSON.parse(localStorage.getItem(lkey())) || {}; } catch (e) {} return { theme: 'Green', bg: 'Plain', sounds: 'Medium', saver: 10, off: 15, size: 'Normal', safe: 'Normal', motion: 'Full', clock: '24 hour', showclock: 'On', kids: 'Off', pop: 'On', devnote: 'On', contrast: 'Normal', names: 'When selected', hints: 'On', inputs: 'On', cols: '6', start: 'Home', ltab: 'Channels', shift: 'On', dim: 'On', ...l }; }
   const kidsOf = id => { try { return (JSON.parse(localStorage.getItem('pmc-tv-look-' + id)) || {}).kids === 'On'; } catch (e) { return false; } };
   function setLookFor(id, k, v) { let l = {}; try { l = JSON.parse(localStorage.getItem('pmc-tv-look-' + id)) || {}; } catch (e) {} l[k] = v; try { localStorage.setItem('pmc-tv-look-' + id, JSON.stringify(l)); } catch (e) {} }
   function setLook(k, v) { const l = look(); l[k] = v; try { localStorage.setItem(lkey(), JSON.stringify(l)); } catch (e) {} applyLook(); }
@@ -199,10 +199,15 @@ const PMCHome = (() => {
       const inTile = s => `<button class="tile inp${String(s.id) === String(B.state.source) ? ' now' : ''}" data-src="${esc(s.id)}" data-name="${esc(s.name)}" data-sub="${esc(s.label || (s.signal === false ? 'No signal' : 'Switch to this input'))}">
             <span class="face"><span class="lg ic">${I(s.icon || 'device', '34%', 2.2)}</span><span class="in">${esc(s.name)}${s.label ? `<small>${esc(s.label)}</small>` : ''}</span></span></button>`;
       const liveT = live ? tile(live).replace('class="tile', 'class="tile live') : '';
-      $('.tiles', root).innerHTML = `<div class="sec">Watch</div><div class="grid strip">${liveT}${inputs.map(inTile).join('')}</div>
-        <div class="sec">Apps</div><div class="grid aps">${rest.map(tile).join('')}${kids() ? '' : `<button class="tile add" data-go="apps" data-name="Add apps" data-sub="Choose what is on your home"><span class="face"><span class="lg ic">${I('plus', '30%', 2.4)}</span></span></button>`}</div>`;
-      const g = c => byRows($$(`.tiles .${c} .tile`, root));
-      setRows([...g('strip'), ...g('aps')]);
+      const addT = kids() ? '' : `<button class="tile add" data-go="apps" data-name="Add apps" data-sub="Choose what is on your home"><span class="face"><span class="lg ic">${I('plus', '30%', 2.4)}</span></span></button>`;
+      const groups = ACATS.slice(2).map(c => [c[1], rest.filter(x => ACAT_OF[x.id] === c[0])]).filter(x => x[1].length);
+      const other = rest.filter(x => !groups.some(g => g[1].includes(x)));
+      if (other.length) groups.push(['More', other]);
+      if (!groups.length) groups.push(['Apps', []]);
+      groups[groups.length - 1][1].push(null);
+      $('.tiles', root).innerHTML = `<div class="sec">Quick access</div><div class="grid strip">${liveT}${inputs.map(inTile).join('')}</div>` +
+        groups.map(([n, l]) => `<div class="sec">${esc(n)}</div><div class="grid aps">${l.map(a => a ? tile(a) : addT).join('')}</div>`).join('');
+      setRows($$('.tiles .grid', root).flatMap(g => byRows($$('.tile', g))));
     },
     livetv() { buildGuide(); },
     search() { buildKeys(); runSearch(); },
