@@ -323,3 +323,13 @@ body.mouse #home .qhot::after{opacity:.7;transform:none}
 #home .mi.sm{height:calc(4.6*var(--v));font-size:calc(2*var(--v));padding:0 calc(1.8*var(--v));opacity:.42;background:none}
 #home .mi.sm svg{width:calc(2.2*var(--v));height:calc(2.2*var(--v))}
 #home .mi.sm.f,#home .mi.sm:hover{opacity:1}
+#home .tiles{display:grid;grid-template-columns:minmax(0,1fr) calc(27*var(--v));gap:calc(5*var(--v));align-items:start}
+#home .tiles .hl{display:flex;flex-direction:column;gap:calc(1.6*var(--v))}
+#home .tiles .sec{font-family:var(--d);font-weight:400;text-transform:uppercase;font-size:calc(2.6*var(--v));letter-spacing:.02em;opacity:.7;margin:calc(1*var(--v)) 0 calc(.2*var(--v)) calc(.4*var(--v))}
+#home .tiles .hl .sec:not(:first-child){margin-top:calc(2.6*var(--v))}
+#home .tiles .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:calc(2.6*var(--v)) calc(2.4*var(--v))}
+#home .tiles .ins{grid-template-columns:repeat(5,1fr)}
+#home .tiles .hr .tile .face{aspect-ratio:3/5;height:auto}
+#home .tiles .hr .sec{margin-left:calc(.4*var(--v))}
+#home .tiles{grid-template-columns:minmax(0,1fr) calc(24*var(--v));gap:calc(4*var(--v))}
+#home .tiles .grid,#home .tiles .ins{grid-template-columns:repeat(6,1fr);gap:calc(2.2*var(--v)) calc(2*var(--v))}

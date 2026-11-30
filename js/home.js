@@ -154,15 +154,18 @@ const PMCHome = (() => {
   const BUILD = {
     home() {
       const dock = A.dock().map(A.byId).filter(Boolean);
-      const live = dock.filter(a => a.id === 'livetv'), rest = dock.filter(a => a.id !== 'livetv');
+      const live = dock.find(a => a.id === 'livetv'), rest = dock.filter(a => a.id !== 'livetv');
       const inputs = B.state.tv ? B.state.sources.filter(s => s.name !== 'TV').map(devOf) : [];
-      $('.tiles', root).innerHTML =
-        live.map(tile).join('') +
-        inputs.map(s => `<button class="tile inp${String(s.id) === String(B.state.source) ? ' now' : ''}" data-src="${esc(s.id)}" data-name="${esc(s.name)}" data-sub="${esc(s.label || (s.signal === false ? 'No signal' : 'Switch to this input'))}">
-            <span class="face"><span class="lg ic">${I(s.icon || 'device', '34%', 2.2)}</span><span class="in">${esc(s.name)}${s.label ? `<small>${esc(s.label)}</small>` : ''}</span></span></button>`).join('') +
-        rest.map(tile).join('') +
-        `<button class="tile add" data-go="apps" data-name="Add apps" data-sub="Choose what is on your home"><span class="face"><span class="lg ic">${I('plus', '30%', 2.4)}</span></span></button>`;
-      setRows(byRows($$('.tiles .tile', root)));
+      const inTile = s => `<button class="tile inp${String(s.id) === String(B.state.source) ? ' now' : ''}" data-src="${esc(s.id)}" data-name="${esc(s.name)}" data-sub="${esc(s.label || (s.signal === false ? 'No signal' : 'Switch to this input'))}">
+            <span class="face"><span class="lg ic">${I(s.icon || 'device', '34%', 2.2)}</span><span class="in">${esc(s.name)}${s.label ? `<small>${esc(s.label)}</small>` : ''}</span></span></button>`;
+      $('.tiles', root).innerHTML = `<div class="hl">
+        ${inputs.length ? `<div class="sec">Inputs</div><div class="grid ins">${inputs.map(inTile).join('')}</div>` : ''}
+        <div class="sec">Apps</div><div class="grid aps">${rest.map(tile).join('')}<button class="tile add" data-go="apps" data-name="Add apps" data-sub="Choose what is on your home"><span class="face"><span class="lg ic">${I('plus', '30%', 2.4)}</span></span></button></div></div>
+        <div class="hr">${live ? `<div class="sec">Live TV</div>${tile(live)}` : ''}</div>`;
+      const g = c => byRows($$(`.tiles .${c} .tile`, root));
+      const rows2 = [...g('ins'), ...g('aps')], lv = $('.tiles .hr .tile', root);
+      if (lv && rows2.length) rows2[0].push(lv); else if (lv) rows2.push([lv]);
+      setRows(rows2);
     },
     livetv() { buildGuide(); },
     search() { buildKeys(); runSearch(); },
