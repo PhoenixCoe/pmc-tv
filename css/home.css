@@ -358,3 +358,4 @@ body.mouse #home .qhot::after{opacity:.7;transform:none}
 #home .tiles .strip .tile:not(.live) .face{aspect-ratio:1}
 #home .tiles{max-width:calc(136*var(--v))}
 #home .tiles{max-width:none}
+#home .ndb{flex-wrap:wrap;justify-content:center;max-width:calc(80*var(--v))}

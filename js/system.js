@@ -425,6 +425,8 @@
     api, ON_PI, go, shade, paint, current: () => current, profiles: () => profiles,
     tint(hex) { tintTo = toLab(rgb(hex)); document.documentElement.style.setProperty('--ec', hex); },
     addPerson() { addingPerson = true; go('setup'); },
+    reload: () => loadProfiles(),
+    after(pid) { if (!profiles.length) { setupDone = false; go('setup'); } else if (current && current.id === pid) go('login'); },
     rest() { restAsked = true; go('rest'); },
     setPower(p) { IDLE_MS = (p.saver || 0) * 60000; OFF_MS = (p.off || 0) * 60000; },
     async added(profileId) { await loadProfiles(); signFrom = lastAmb; go('setupDone'); setTimeout(() => PMCHome.toast('Added. Switch to them from your picture.'), 900); },

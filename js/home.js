@@ -29,7 +29,7 @@ const PMCHome = (() => {
       <button class="mi" data-go="search">${I('search')}<span class="t">Search</span></button>
       <button class="mi" data-go="apps">${I('apps')}<span class="t">Apps</span></button>
       <button class="mi coe" data-go="coe"><img src="logos/coe-star.svg" alt=""><span class="t">Coe</span></button>
-      <div class="tl"><button class="mi sm" data-go="home">${I('home')}<span class="t">Home</span></button><button class="mi sm" data-go="settings">${I('gear')}<span class="t">Settings</span></button><button class="mi sm" data-tool="mute">${I('volume')}<span class="t">Mute</span></button><button class="mi sm" data-tool="rest">${I('moon')}<span class="t">Rest</span></button><button class="mi sm" data-tool="power">${I('bolt')}<span class="t">Power</span></button></div>
+      <button class="mi" data-go="settings">${I('gear')}<span class="t">Settings</span></button>
     </aside>
     <div class="top"><span class="link"></span><span class="vol"></span><span class="clock"></span></div>
 
@@ -63,7 +63,6 @@ const PMCHome = (() => {
     <button class="qhot" aria-label="Quick settings"></button><div class="qb"></div>`;
 
   const menu = $$('.menu .mi', root);
-  const tool = t => { snd('select'); if (t === 'mute') { volKeyed = true; if (!B.toggleMute()) { volKeyed = false; toast('Your TV isn’t linked yet.'); } else showHud(); } else if (t === 'rest') PMCSYS.rest(); else PMC.openPower(); };
   let page = null, zone = 'menu', menuF = 1, rows = [], row = 0, col = 0, memory = {};
 
   // ================================================================ looks: themes, per person
@@ -155,7 +154,7 @@ const PMCHome = (() => {
     home() {
       const dock = A.dock().map(A.byId).filter(Boolean);
       const live = dock.find(a => a.id === 'livetv'), rest = dock.filter(a => a.id !== 'livetv');
-      const inputs = B.state.tv ? B.state.sources.filter(s => s.name !== 'TV').map(devOf) : [];
+      const inputs = B.state.tv ? B.state.sources.filter(s => s.name !== 'TV').map(devOf).filter(s => !s.hidden) : [];
       const inTile = s => `<button class="tile inp${String(s.id) === String(B.state.source) ? ' now' : ''}" data-src="${esc(s.id)}" data-name="${esc(s.name)}" data-sub="${esc(s.label || (s.signal === false ? 'No signal' : 'Switch to this input'))}">
             <span class="face"><span class="lg ic">${I(s.icon || 'device', '34%', 2.2)}</span><span class="in">${esc(s.name)}${s.label ? `<small>${esc(s.label)}</small>` : ''}</span></span></button>`;
       const liveT = live ? tile(live).replace('class="tile', 'class="tile live') : '';
@@ -397,7 +396,14 @@ const PMCHome = (() => {
     ] });
     c.push({ name: 'People', icon: 'users', rows: [
       ...(many ? [{ k: 'Switch person', act: () => PMCSYS.go('login') }] : []),
+      ...(PMCSYS.profiles() || []).map(p => ({ k: p.name, info: p.hasPin ? 'PIN on · Manage' : 'Manage', act: () => managePerson(p) })),
       { k: 'Add a person', act: () => PMCSYS.addPerson() },
+    ] });
+    const ins = s.tv ? s.sources.filter(x => x.name !== 'TV').map(devOf) : [];
+    if (ins.length) c.push({ name: 'Inputs', icon: 'device', rows: ins.map(x => ({ k: x.name, info: (x.hidden ? 'Hidden · ' : '') + (x.label || 'Manage'), act: () => manageInput(x) })) });
+    c.push({ name: 'TV menus', icon: 'gear', rows: [
+      { k: 'Open the TV’s own menu', info: 'Picture, sound, network', act: () => { if (!B.key('KEY_MENU')) toast('Your TV isn’t linked yet.'); } },
+      { k: 'Go to the TV’s own home', info: 'VIDAA', act: () => { if (!B.key('KEY_HOME')) toast('Your TV isn’t linked yet.'); } },
     ] });
     const gated = A.dock().map(A.byId).filter(a => a && a.profiles);
     c.push({ name: 'Apps', icon: 'apps', rows: [
@@ -742,7 +748,8 @@ const PMCHome = (() => {
   const DEVKEY = 'pmc-tv-devices', SEENKEY = 'pmc-tv-seen';
   const jget = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
   const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-  const devOf = s => { const d = jget(DEVKEY, {})[s.id]; return d ? Object.assign({}, s, { name: d.name, icon: d.icon, label: d.name === s.name ? s.label : '' }) : s; };
+  const devOf = s => { const d = jget(DEVKEY, {})[s.id]; return d ? Object.assign({}, s, d.name ? { name: d.name, label: d.name === s.name ? s.label : '' } : {}, d.icon ? { icon: d.icon } : {}, { hidden: !!d.hidden }) : s; };
+  const setDev = (id, patch) => { const d = jget(DEVKEY, {}); d[id] = Object.assign(d[id] || {}, patch); jset(DEVKEY, d); };
   const nd = (() => {
     const el = $('.nd', root), tEl = $('.ndt', el), sEl = $('.nds', el), bEl = $('.ndb', el);
     let on = false, btns = [], fi = 0, queue = [], cur = null;
@@ -801,16 +808,54 @@ const PMCHome = (() => {
       return true;
     }
     el.addEventListener('click', e => { const b = e.target.closest('.btn'); if (b) { fi = +b.dataset.i; paintNd(); snd('select'); btns[fi].run(); } });
-    return { scan, key, get on() { return on; } };
+    function ask(title, sub, list) { queue = []; cur = { manual: true }; show(title, sub, list.map(b => Object.assign({}, b, { run: () => { on = false; el.classList.remove('on'); cur = null; b.run && b.run(); } }))); }
+    return { scan, key, ask, close: () => { on = false; el.classList.remove('on'); cur = null; }, get on() { return on; } };
   })();
   B.on('sources', () => setTimeout(nd.scan, 800));
   B.on('apps', () => setTimeout(nd.scan, 800));
+
+
+  // ================================================================ managing people and inputs (Settings)
+  const PCOL = [['Green', '#2FA36B'], ['Blue', '#3E7BFA'], ['Purple', '#9B5DE5'], ['Pink', '#E85AA3'], ['Orange', '#FF7A45'], ['Yellow', '#F2B600'], ['Teal', '#12B5CB'], ['Red', '#E5484D']];
+  const ERR = { auth: 'That PIN isn’t right.', taken: 'Someone already has that name.', name: 'Use 1 to 16 letters or numbers.', pin: 'A PIN is 4 numbers.', missing: 'They are already gone.' };
+  async function afterPeople(msg) { await PMCSYS.reload(); PMCSYS.paint($('.menu .pfp', root), PMCSYS.current() || PMCSYS.profiles()[0] || { colour: '#337957', name: '?' }); if (msg) toast(msg); if (page === 'settings') keepRow(); }
+  function pinThen(p, title, fn) {                         // a person with a PIN must give it before anything changes
+    if (!p.hasPin) return fn('');
+    osk.open({ keys: 'ip', at: 'mid', title, okLabel: 'Next', max: 4, done: v => fn((v || '').replace(/\D/g, '')), cancel: () => {} });
+  }
+  async function change(p, auth, body, ok) {
+    const r = await PMCSYS.api('/profiles/update', Object.assign({ id: p.id, auth }, body));
+    if (r && r.ok) { snd('select'); return afterPeople(ok); }
+    snd('wrong'); toast(ERR[r && r.error] || 'That didn’t work.');
+  }
+  function managePerson(p) {
+    nd.ask(p.name, p.hasPin ? 'PIN is on' : 'No PIN', [
+      { t: 'Rename', main: 1, run: () => pinThen(p, 'Their PIN', a => osk.open({ keys: 'text', at: 'mid', title: 'New name', value: p.name, okLabel: 'Save', max: 16, done: v => v && change(p, a, { name: v }, 'Renamed') })) },
+      { t: 'Colour', run: () => pinThen(p, 'Their PIN', a => nd.ask('Pick a colour', p.name, PCOL.map(([n, c]) => ({ t: n, run: () => change(p, a, { colour: c }, 'Colour changed') })))) },
+      { t: 'PIN', run: () => pinThen(p, 'Their PIN', a => nd.ask('PIN for ' + p.name, p.hasPin ? 'Change it, or turn it off' : 'Keep their things private',
+          [{ t: p.hasPin ? 'New PIN' : 'Set a PIN', main: 1, run: () => osk.open({ keys: 'ip', at: 'mid', title: '4 numbers', okLabel: 'Save', max: 4, done: v => change(p, a, { pin: (v || '').replace(/\D/g, '') }, 'PIN saved') }) },
+           ...(p.hasPin ? [{ t: 'Turn PIN off', run: () => change(p, a, { pin: null }, 'PIN off') }] : []), { t: 'Back' }])) },
+      { t: 'Remove', run: () => nd.ask('Remove ' + p.name + '?', 'Their home screen and settings are deleted. This can’t be undone.', [
+          { t: 'Keep them', main: 1 },
+          { t: 'Remove', run: () => pinThen(p, 'Their PIN', async a => {
+              const r = await PMCSYS.api('/profiles/delete', { id: p.id, auth: a });
+              if (r && r.ok) { snd('select'); await afterPeople(p.name + ' removed'); PMCSYS.after(p.id); } else { snd('wrong'); toast(ERR[r && r.error] || 'That didn’t work.'); }
+            }) }]) },
+      { t: 'Back' }]);
+  }
+  const ICONS = [['Games', 'dice'], ['Streamer', 'video'], ['Sound', 'headphones'], ['Other', 'device']];
+  function manageInput(s) {
+    nd.ask(s.name, s.label || 'Input', [
+      { t: 'Rename', main: 1, run: () => osk.open({ keys: 'text', at: 'mid', title: 'Name this input', value: s.name, okLabel: 'Save', max: 24, done: v => { if (v) { setDev(s.id, { name: v }); toast('Renamed'); } keepRow(); } }) },
+      { t: 'Icon', run: () => nd.ask('What is it?', s.name, ICONS.map(([n, i]) => ({ t: n, icon: i, run: () => { setDev(s.id, { icon: i }); toast('Icon changed'); keepRow(); } }))) },
+      { t: s.hidden ? 'Show on home' : 'Hide from home', run: () => { setDev(s.id, { hidden: !s.hidden }); toast(s.hidden ? 'Shown on home' : 'Hidden from home'); keepRow(); } },
+      { t: 'Back' }]);
+  }
 
   // ================================================================ OK
   function activate() {
     if (zone === 'menu') {
       const el = menu[menuF], g = el.dataset.go; press(el);
-      if (el.dataset.tool) return tool(el.dataset.tool);
       if (g === 'profile') {
         snd('select');
         if ((PMCSYS.profiles() || []).length > 1) return PMCSYS.go('login');

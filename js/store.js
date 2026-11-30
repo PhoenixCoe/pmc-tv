@@ -44,7 +44,24 @@ const PMCStore = (() => {
         if (ok) fails = 0; else if (++fails >= 5) { lockUntil = Date.now() + 30000; fails = 0; }
         return { ok };
       }
-      case '/profiles/delete': { d.profiles = d.profiles.filter(x => x.id !== body.id); save(d); return { ok: true }; }
+      case '/profiles/update': {
+        const p = d.profiles.find(x => x.id === body.id); if (!p) return { ok: false, error: 'missing' };
+        if (p.pin && (await hash(String(body.auth || ''), p.salt)) !== p.pin) return { ok: false, error: 'auth' };
+        if ('name' in body) {
+          const name = String(body.name || '').trim();
+          if (!NAME.test(name)) return { ok: false, error: 'name' };
+          if (d.profiles.some(x => x !== p && x.name.toLowerCase() === name.toLowerCase())) return { ok: false, error: 'taken' };
+          p.name = name;
+        }
+        if ('colour' in body) p.colour = body.colour;
+        if ('pin' in body) { if (body.pin === null) { delete p.pin; delete p.salt; } else if (/^\d{4}$/.test(String(body.pin))) { p.salt = hex(crypto.getRandomValues(new Uint8Array(16))); p.pin = await hash(String(body.pin), p.salt); } else return { ok: false, error: 'pin' }; }
+        save(d); return { ok: true };
+      }
+      case '/profiles/delete': {
+        const p = d.profiles.find(x => x.id === body.id); if (!p) return { ok: false, error: 'missing' };
+        if (p.pin && (await hash(String(body.auth || ''), p.salt)) !== p.pin) return { ok: false, error: 'auth' };
+        d.profiles = d.profiles.filter(x => x.id !== body.id); if (d.last === body.id) d.last = null; save(d); return { ok: true };
+      }
       default: return null;
     }
   }
