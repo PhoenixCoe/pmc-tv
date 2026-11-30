@@ -214,14 +214,17 @@ const PMCHome = (() => {
       const inputs = B.state.tv && look().inputs !== 'Off' ? B.state.sources.filter(s => s.name !== 'TV').map(devOf).filter(s => !s.hidden) : [];
       const inTile = s => `<button class="tile inp${String(s.id) === String(B.state.source) ? ' now' : ''}" data-src="${esc(s.id)}" data-name="${esc(s.name)}" data-sub="${esc(s.label || (s.signal === false ? 'No signal' : 'Switch to this input'))}">
             <span class="face"><span class="lg ic">${I(s.icon || 'device', '34%', 2.2)}</span><span class="in">${esc(s.name)}${s.label ? `<small>${esc(s.label)}</small>` : ''}</span></span></button>`;
-      const liveT = live ? tile(live).replace('class="tile', 'class="tile live') : '';
+      // real TV content: the channel on now, with its picture, when the TV is linked and has a guide
+      const chTile = c => { const n = c.now, now = Date.now() / 1000; return `<button class="tile ch" data-n="${esc(c.number)}" data-name="${esc(c.name)}" data-sub="${esc(n ? n.title : 'Watch ' + c.name)}"><span class="face">${n && n.image ? `<img alt="" src="${esc(n.image)}" onerror="this.remove()">` : ''}<span class="in">${esc(n ? n.title : c.name)}<small>${c.number} · ${esc(c.name)}${n ? ' · ' + Math.max(1, Math.round((n.end - now) / 60)) + ' min left' : ''}</small></span>${n ? `<i class="pr" style="--p:${Math.max(0, Math.min(1, (now - n.start) / (n.end - n.start)))}"></i>` : ''}</span></button>`; };
+      const lastCh = (() => { const r = A.recent().find(x => x.kind === 'channel'); const c = r && (B.state.channels || []).find(x => String(x.number) === String(r.id)); return c || (B.state.channels || []).find(x => x.now); })();
+      const liveT = live ? (lastCh && lastCh.now ? chTile(lastCh).replace('class="tile ch"', 'class="tile live ch"') : tile(live).replace('class="tile', 'class="tile live')) : '';
       const addT = kids() ? '' : `<button class="tile add" data-go="apps" data-name="Add apps" data-sub="Choose what is on your home"><span class="face"><span class="lg ic">${I('plus', '30%', 2.4)}</span></span></button>`;
       const groups = ACATS.slice(2).map(c => [c[1], rest.filter(x => ACAT_OF[x.id] === c[0])]).filter(x => x[1].length);
       const other = rest.filter(x => !groups.some(g => g[1].includes(x)));
       if (other.length) groups.push(['More', other]);
       if (!groups.length) groups.push(['Apps', []]);
       groups[groups.length - 1][1].push(null);
-      const cw = A.recent().map(r => r.kind === 'app' ? (A.byId(r.id) && !(kids() && r.id === 'browser') && A.available(A.byId(r.id)) ? tile(A.byId(r.id)) : '') : r.kind === 'input' ? (() => { const x = (B.state.sources || []).find(q => String(q.id) === String(r.id)); return x ? inTile(devOf(x)) : ''; })() : '').filter(Boolean).slice(0, 6);
+      const cw = A.recent().map(r => r.kind === 'app' ? (A.byId(r.id) && !(kids() && r.id === 'browser') && A.available(A.byId(r.id)) ? tile(A.byId(r.id)) : '') : r.kind === 'channel' ? (() => { const c = (B.state.channels || []).find(q => String(q.number) === String(r.id)); return c ? chTile(c) : ''; })() : r.kind === 'input' ? (() => { const x = (B.state.sources || []).find(q => String(q.id) === String(r.id)); return x ? inTile(devOf(x)) : ''; })() : '').filter(Boolean).slice(0, 6);
       $('.tiles', root).innerHTML = (cw.length ? `<div class="sec">Continue watching</div><div class="grid aps rec">${cw.join('')}</div>` : '') + `<div class="sec">Quick access</div><div class="grid strip">${liveT}${inputs.map(inTile).join('')}</div>` +
         groups.map(([n, l]) => `<div class="sec">${esc(n)}</div><div class="grid aps">${l.map(a => a ? tile(a) : addT).join('')}</div>`).join('');
       setRows($$('.tiles .grid', root).flatMap(g => byRows($$('.tile', g))));
