@@ -71,7 +71,7 @@ const PMCHome = (() => {
   const SOUNDS = { Off: 0, Low: .45, Medium: 1, High: 1.6 };
   const SAVER = [5, 10, 15, 30, 0], OFF = [15, 30, 60, 0];
   const lkey = () => 'pmc-tv-look-' + (PMCSYS.current()?.id || 'all');
-  function look() { let l = {}; try { l = JSON.parse(localStorage.getItem(lkey())) || {}; } catch (e) {} return { theme: 'Green', bg: 'Moving waves', sounds: 'Medium', saver: 10, off: 15, ...l }; }
+  function look() { let l = {}; try { l = JSON.parse(localStorage.getItem(lkey())) || {}; } catch (e) {} return { theme: 'Green', bg: 'Moving waves', sounds: 'Medium', saver: 10, off: 15, size: 'Normal', safe: 'Normal', motion: 'Full', clock: '24 hour', names: 'When selected', hints: 'On', inputs: 'On', cols: '8', start: 'Home', ltab: 'Channels', ...l }; }
   function setLook(k, v) { const l = look(); l[k] = v; try { localStorage.setItem(lkey(), JSON.stringify(l)); } catch (e) {} applyLook(); }
   function applyLook() {
     const l = look(), c = THEMES[l.theme] || THEMES.Green;
@@ -80,6 +80,12 @@ const PMCHome = (() => {
     PMCSYS.tint(c);
     PMCSound.setLevel(B.state.mute ? 0 : SOUNDS[l.sounds] ?? 1);
     PMCSYS.setPower({ saver: l.saver, off: l.off });
+    const de = document.documentElement.style, SZ = { Compact: .74, Normal: .82, Large: .92 }, SF = { Small: [1.4, 1.8], Normal: [2.4, 3.2], Large: [3.6, 4.8] };
+    de.setProperty('--v', (SZ[l.size] || .82) + 'vh');
+    const sf = SF[l.safe] || SF.Normal; de.setProperty('--sx', sf[0] + 'vw'); de.setProperty('--sy', sf[1] + 'vh');
+    de.setProperty('--cols', l.cols || '8');
+    root.dataset.motion = l.motion === 'Reduced' ? 'reduced' : 'full'; root.dataset.names = l.names === 'Always' ? 'always' : 'focus'; root.dataset.hints = l.hints === 'Off' ? 'off' : 'on';
+    tick();
   }
   const moving = () => look().bg === 'Moving waves';
   const plain = () => look().bg === 'Plain';
@@ -93,6 +99,7 @@ const PMCHome = (() => {
     root.classList.toggle('inmenu', zone === 'menu');
     const el = current(); if (el) el.classList.add('f');
     if (zone === 'page') follow(el);
+    $$('.tiles, .list, .abody, .opts, .cats', root).forEach(paintMore);
     if (page === 'livetv') guideInfo();
     if (page === 'home') paintHd(el);
   }
@@ -130,13 +137,19 @@ const PMCHome = (() => {
   // long lists slide so the focused thing stays on screen (transform only)
   function follow(el) {
     if (!el) return;
-    const strip = el.closest('.tiles, .list, .abody, .opts');
+    const strip = el.closest('.tiles, .list, .abody, .opts, .cats');
     if (!strip) return;
     const view = strip.parentElement.clientHeight, top = el.offsetTop, h = el.offsetHeight;
     let y = strip._y || 0;
     if (top - y + h > view * .9) y = top + h - view * .9;
     if (top - y < view * .06) y = Math.max(0, top - view * .06);
-    strip._y = y; strip.style.transform = `translateY(${-y}px)`;
+    strip._y = y; strip.style.transform = `translateY(${-y}px)`; paintMore(strip);
+  }
+  function paintMore(strip) {
+    const p = strip.parentElement; if (!p) return;
+    if (getComputedStyle(p).position === 'static') p.style.position = 'relative';
+    const y = strip._y || 0;
+    p.classList.toggle('mu', y > 2); p.classList.toggle('md', y + p.clientHeight < strip.offsetHeight - 4);
   }
 
   // ================================================================ pages
@@ -154,7 +167,7 @@ const PMCHome = (() => {
     home() {
       const dock = A.dock().map(A.byId).filter(Boolean);
       const live = dock.find(a => a.id === 'livetv'), rest = dock.filter(a => a.id !== 'livetv');
-      const inputs = B.state.tv ? B.state.sources.filter(s => s.name !== 'TV').map(devOf).filter(s => !s.hidden) : [];
+      const inputs = B.state.tv && look().inputs !== 'Off' ? B.state.sources.filter(s => s.name !== 'TV').map(devOf).filter(s => !s.hidden) : [];
       const inTile = s => `<button class="tile inp${String(s.id) === String(B.state.source) ? ' now' : ''}" data-src="${esc(s.id)}" data-name="${esc(s.name)}" data-sub="${esc(s.label || (s.signal === false ? 'No signal' : 'Switch to this input'))}">
             <span class="face"><span class="lg ic">${I(s.icon || 'device', '34%', 2.2)}</span><span class="in">${esc(s.name)}${s.label ? `<small>${esc(s.label)}</small>` : ''}</span></span></button>`;
       const liveT = live ? tile(live).replace('class="tile', 'class="tile live') : '';
@@ -184,7 +197,7 @@ const PMCHome = (() => {
   }
 
   // ================================================================ Live TV: the guide
-  let ltab = 'now', keepTab = false;
+  let ltab = ({ Channels: 'now', Guide: 'guide', Favourites: 'fav' })[look().ltab] || 'now', keepTab = false;
   const TABS = [['now', 'Channels'], ['guide', 'Guide'], ['fav', 'Favourites']];
   const favKey = () => 'pmc-tv-fav-' + (PMCSYS.current() ? PMCSYS.current().id : 'all');
   const favs = () => { try { return new Set(JSON.parse(localStorage.getItem(favKey())) || []); } catch (e) { return new Set(); } };
@@ -390,6 +403,23 @@ const PMCHome = (() => {
       { k: 'Colour', choice: Object.keys(THEMES), value: l.theme, set: v => setLook('theme', v), swatch: true },
       { k: 'Background', choice: BGS, value: l.bg, set: v => setLook('bg', v) },
     ] });
+    c.push({ name: 'Display', icon: 'image', rows: [
+      { k: 'Size of everything', choice: ['Compact', 'Normal', 'Large'], value: l.size, set: v => setLook('size', v) },
+      { k: 'Screen edge space', choice: ['Small', 'Normal', 'Large'], value: l.safe, set: v => setLook('safe', v) },
+      { k: 'Movement', choice: ['Full', 'Reduced'], value: l.motion, set: v => setLook('motion', v) },
+      { k: 'Clock', choice: ['24 hour', '12 hour'], value: l.clock, set: v => setLook('clock', v) },
+    ] });
+    c.push({ name: 'Home', icon: 'home', rows: [
+      { k: 'Start on', choice: ['Home', 'Live TV'], value: l.start, set: v => setLook('start', v) },
+      { k: 'Show inputs', choice: ['On', 'Off'], value: l.inputs, set: v => setLook('inputs', v) },
+      { k: 'Apps in a row', choice: ['5', '6', '7', '8'], value: l.cols, set: v => setLook('cols', v) },
+      { k: 'App names', choice: ['When selected', 'Always'], value: l.names, set: v => setLook('names', v) },
+      { k: 'Button hints', choice: ['On', 'Off'], value: l.hints, set: v => setLook('hints', v) },
+      { k: 'Edit home', act: () => { editing = true; show('apps', { fresh: true }); } },
+    ] });
+    c.push({ name: 'Live TV', icon: 'video', rows: [
+      { k: 'Opens on', choice: ['Channels', 'Guide', 'Favourites'], value: l.ltab, set: v => { setLook('ltab', v); ltab = ({ Channels: 'now', Guide: 'guide', Favourites: 'fav' })[v]; } },
+    ] });
     c.push({ name: 'Screensaver', icon: 'moon', rows: [
       { k: 'Starts after', choice: SAVER.map(m => m ? m + ' min' : 'Never'), value: l.saver ? l.saver + ' min' : 'Never', set: v => setLook('saver', parseInt(v) || 0) },
       { k: 'Then the TV turns off', choice: OFF.map(m => m ? 'After ' + m + ' min' : 'Never'), value: l.off ? 'After ' + l.off + ' min' : 'Never', set: v => setLook('off', parseInt(v.replace(/\D/g, '')) || 0) },
@@ -442,7 +472,7 @@ const PMCHome = (() => {
       let v = '';
       if (r.slider) v = r.value == null ? '<span class="dim">Not linked</span>' : `<span class="slider" style="--s:${r.value / 100}"><i></i></span><span class="n">${r.value}</span>`;
       else if (r.toggle) v = `<span class="toggle${r.value ? ' on' : ''}"></span>`;
-      else if (r.choice) v = `<span class="chv"><i class="arr l" data-d="-1"></i><span class="cv">${r.swatch ? `<i class="sw" style="background:${THEMES[r.value]}"></i>` : ''}${esc(r.value)}</span><i class="arr r" data-d="1"></i></span>`;
+      else if (r.choice) v = `<span class="chv"><i class="arr l${r.choice.indexOf(r.value) <= 0 ? ' dis' : ''}" data-d="-1"></i><span class="cv">${r.swatch ? `<i class="sw" style="background:${THEMES[r.value]}"></i>` : ''}${esc(r.value)}</span><i class="arr r${r.choice.indexOf(r.value) >= r.choice.length - 1 ? ' dis' : ''}" data-d="1"></i></span>`;
       else if (r.info != null) v = `${r.good != null ? `<i class="dot${r.good ? ' ok' : ''}"></i>` : ''}<span>${esc(r.info)}</span>`;
       return `<button class="opt${r.info != null && !r.act ? ' ro' : ''}${r.choice ? ' cho' : ''}" data-r="${i}"><span class="k">${esc(r.k)}</span><span class="v">${v}</span></button>`;
     }).join('');
@@ -999,11 +1029,11 @@ const PMCHome = (() => {
     if (p) { PMCSYS.paint($('.menu .pfp', root), p); $('.menu .who', root).textContent = p.name; }
     applyLook(); paintVolume(B.state); paintLink();
     const first = !page;
-    show(page || 'home');
+    show(page || (look().start === 'Live TV' ? 'livetv' : 'home'));
     if (first) { zone = rows.length ? 'page' : 'menu'; paint(); }
     B.ready('home');
   }
-  function tick() { const d = new Date(); $('.top .clock', root).textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
+  function tick() { const d = new Date(), h12 = look().clock === '12 hour', h = h12 ? (d.getHours() % 12 || 12) : pad2(d.getHours()); $('.top .clock', root).textContent = `${h}:${pad2(d.getMinutes())}${h12 ? (d.getHours() < 12 ? ' am' : ' pm') : ''}`; }
   setInterval(tick, 1000); tick();
   setInterval(() => { if (page === 'livetv' && !coe.open) { infoKey = ''; refresh(); } }, 60000);
 
