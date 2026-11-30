@@ -631,3 +631,7 @@ body[data-idle] #home .page{filter:none;opacity:.72;transition:opacity 5s}
 #home .tile.ch .face::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.85),rgba(0,0,0,0) 62%)}
 #home .tile.ch .in{position:absolute;left:calc(1.4*var(--v));right:calc(1.4*var(--v));bottom:calc(1.8*var(--v));z-index:2;text-align:left}
 #home .tile.ch .pr{z-index:3}
+/* no dark panel edge behind the grid and no dimmed apps: one even, light shade over the waves */
+#home .bgdim{background:rgba(0,0,0,.3)}
+#home[data-bg="plain"] .bgdim{background:#0c0c0c}
+#home .p-apps:not(.ingrid) .allg .tile{opacity:1}

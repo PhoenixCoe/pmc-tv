@@ -1068,7 +1068,7 @@ const PMCHome = (() => {
   // ================================================================ managing people and inputs (Settings)
   const PCOL = [['Green', '#2FA36B'], ['Blue', '#3E7BFA'], ['Purple', '#9B5DE5'], ['Pink', '#E85AA3'], ['Orange', '#FF7A45'], ['Yellow', '#F2B600'], ['Teal', '#12B5CB'], ['Red', '#E5484D']];
   const ERR = { auth: 'That PIN isn’t right.', taken: 'Someone already has that name.', name: 'Use 1 to 16 letters or numbers.', pin: 'A PIN is 4 numbers.', missing: 'They are already gone.' };
-  function paintWho() { const p = PMCSYS.current(); if (p) { PMCSYS.paint($('.menu .pfp', root), p); $('.menu .who', root).textContent = p.name; } }
+  function paintWho() { const p = PMCSYS.ensure(); if (p) { PMCSYS.paint($('.menu .pfp', root), p); $('.menu .who', root).textContent = p.name; } }
   async function afterPeople(msg) { await PMCSYS.reload(); paintWho(); if (msg) toast(msg); if (page === 'settings') keepRow(); }
   function pinThen(p, title, fn) {                         // a person with a PIN must give it before anything changes
     if (!p.hasPin) return fn('');
@@ -1266,8 +1266,9 @@ const PMCHome = (() => {
     if (browser.on) browser.close();
     setTimeout(() => nd.scan(), 1500);
     root.classList.remove('leaving');
-    const p = PMCSYS.current();
+    const p = PMCSYS.ensure();                       // going straight to Home (one person) still means that person is signed in
     if (p) { PMCSYS.paint($('.menu .pfp', root), p); $('.menu .who', root).textContent = p.name; }
+    $('.menu .mi.me', root).style.display = p ? '' : 'none';
     root.dataset.many = many() ? '1' : '';
     applyLook(); paintVolume(B.state); paintLink();
     limitCheck(0);

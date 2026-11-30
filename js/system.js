@@ -425,7 +425,7 @@
 
   // ---- what setup needs from the system ---------------------------------------------------
   window.PMCSYS = {
-    api, ON_PI, go, shade, paint, wipeGuest, current: () => current, profiles: () => profiles,
+    api, ON_PI, go, shade, paint, wipeGuest, ensure() { if (!current) current = profiles.find(x => x.id === lastId) || profiles[0] || null; return current; }, current: () => current, profiles: () => profiles,
     tint(hex) { tintTo = toLab(rgb(hex)); document.documentElement.style.setProperty('--ec', hex); },
     addPerson() { addingPerson = true; go('setup'); },
     reload: () => loadProfiles(),
@@ -446,7 +446,7 @@
       if (extra.readyAt != null) { bootReady = extra.readyAt; bootOutAt = null; }
       if (extra.restClock != null) restClock = extra.restClock; if (n === 'wake') { wakeFrom = sm((restClock - .3) / 1.6); wakeTo = needsPicker() ? 'login' : 'home'; }
       scene.draw(t); },
-    home: (pg, fn) => { homeIn = 1; current = current || profiles[0]; PMCHome.enter(); if (pg) PMCHome.show(pg); if (fn) fn(); },
+    home: (pg, fn) => { homeIn = 1; current = current || profiles.find(x => x.id === lastId) || profiles[0]; PMCHome.enter(); if (pg) PMCHome.show(pg); if (fn) fn(); },
     openPower, setFocus, smooth: v => { smoothPreview = v; }, focusRow: i => focusRow(i, true), pad: (f, d) => { padF = f; pick(); for (const c of d) typeKey(c); },
     lengths: { turnon: Q.end, shutdown: D.end },
   };
