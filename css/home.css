@@ -535,3 +535,46 @@ body[data-idle] #home .p-home .hd{opacity:.5;transition:opacity 5s}
 #home .hint{gap:calc(3.4*var(--v))}
 body[data-idle] #home .page{filter:brightness(.62);transition:filter 5s}
 #home .page{transition:filter 1.2s}
+
+/* ===== Roku-style strip back ===== */
+/* settings: a short plain list, then a page headed with the section's name */
+#home .p-settings .sbox{display:block;bottom:var(--sy)}
+#home .p-settings .cw{background:none;border:0;padding:0;margin:0;width:calc(62*var(--v));overflow:visible}
+#home .p-settings .cat{height:calc(7.4*var(--v));padding:0 calc(2.2*var(--v));justify-content:space-between;opacity:.85;background:none;border-color:transparent}
+#home .p-settings .cat span{font-size:calc(3.2*var(--v))}
+#home .p-settings .cat svg{width:calc(2.4*var(--v));height:calc(2.4*var(--v));opacity:.5}
+#home .p-settings .cat.sel{background:none;border-color:transparent}
+#home .p-settings .cat.f{opacity:1;background:var(--white);border-color:var(--white)}
+#home .p-settings .cat.f svg{opacity:1}
+#home .p-settings .ow,#home .p-settings .opts{display:none}
+#home .p-settings.insec .cw{display:none}
+#home .p-settings.insec .opts{display:flex;max-width:calc(112*var(--v))}
+#home .shelp{display:none}
+/* apps: one grid, headers instead of tabs */
+#home .p-apps .astore{display:block;bottom:var(--sy)}
+#home .p-apps .acw{display:none}
+#home .p-apps .aw{position:absolute;left:calc(-2*var(--v));right:calc(-2*var(--v));top:0;bottom:0;margin:0}
+#home .p-apps .abody .grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:calc(2.4*var(--v)) calc(2.2*var(--v))}
+#home .ah{grid-column:1/-1;font-family:var(--d);font-weight:400;font-size:calc(3.4*var(--v));text-transform:uppercase;margin:calc(2.4*var(--v)) 0 calc(.2*var(--v));padding-left:calc(.4*var(--v))}
+#home .ah:first-child{margin-top:0}
+#home .p-apps .allg .tile{opacity:1}
+#home .ainfo{display:none}
+/* no button-hint bars; the browser keeps its own */
+#home .hint:not(.bh){display:none}
+
+/* ===== Browser toolbar: back, forward, refresh, address, save, text size, start, close ===== */
+#home .browser .bbar{gap:calc(1.2*var(--v));padding:0 4.4vw;height:calc(11*var(--v))}
+#home .bnav,#home .browser .bacts{display:flex;gap:calc(1.2*var(--v));flex:none}
+#home .browser .addr{flex:1;width:auto;min-width:0}
+#home .bch{position:relative;justify-content:center;width:calc(6.4*var(--v));padding:0}
+#home .bch svg{width:calc(3*var(--v));height:calc(3*var(--v))}
+#home .bch span{display:none}
+#home .bch.dis{opacity:.3}
+#home .bch.f::after{content:attr(data-n);position:absolute;top:calc(100% + calc(1.4*var(--v)));left:50%;transform:translateX(-50%);white-space:nowrap;z-index:30;background:#000;color:var(--white);border:3px solid var(--white);box-shadow:4px 4px 0 var(--acc);padding:calc(.9*var(--v)) calc(1.6*var(--v)) calc(.4*var(--v));font-family:var(--d);font-size:calc(2.2*var(--v));text-transform:uppercase;line-height:1}
+#home .bch.f.dis{background:#151515;color:var(--white);box-shadow:none;transform:none}
+
+/* profile picture in the rail: only the picture itself lifts, no box around it */
+#home .menu .mi.me,#home .menu .mi.me.f,#home .menu .mi.me.press{background:none;border-color:transparent;box-shadow:none;transform:none}
+#home .menu .mi.me .pfp{transition:transform .14s var(--x),box-shadow .14s var(--x),outline-color .14s;outline:3px solid transparent;outline-offset:3px}
+#home .menu .mi.me.f .pfp{outline-color:var(--white);transform:translate(-3px,-3px);box-shadow:6px 6px 0 var(--acc)}
+#home .menu .mi.me.press .pfp{transform:translate(1px,1px);box-shadow:2px 2px 0 var(--acc)}

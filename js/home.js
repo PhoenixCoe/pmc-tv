@@ -66,7 +66,7 @@ const PMCHome = (() => {
     <div class="nb"></div><div class="zap"></div><div class="volhud"><span class="num"></span><div class="bar"><i></i></div><span class="ic"></span></div><div class="toast"></div>
     <div class="player"><video playsinline></video><div class="tag"></div></div>
     <div class="coe-ov"><div class="coe-say"><div class="you"></div><div class="ans"></div></div><canvas class="ripple"></canvas></div>
-    <div class="browser"><div class="bbar"><button class="addr"></button><div class="bacts"></div></div><div class="bview"><div class="bpage"></div></div><div class="hint bh"><span><b>OK</b>Open</span><span><b>Back</b>Go back, or close</span></div></div>
+    <div class="browser"><div class="bbar"><div class="bnav"></div><button class="addr"></button><div class="bacts"></div></div><div class="bview"><div class="bpage"></div></div><div class="hint bh"><span><b>OK</b>Open</span><span><b>Back</b>Go back, or close</span></div></div>
     <div class="osk"><div class="ofield"></div><div class="okeys"></div></div>
     <div class="nd"><div class="ndc"><b class="ndt"></b><p class="nds"></p><div class="ndb"></div></div></div>
     <button class="qhot" aria-label="Quick settings"></button><div class="qb"></div>`;
@@ -207,17 +207,11 @@ const PMCHome = (() => {
     livetv() { buildGuide(); },
     search() { buildKeys(); runSearch(); },
     apps() {
-      const d = A.dock(), vis = ACATS.map((c, i) => [c, i]).filter(([c, i]) => i < 2 || A.ALL.some(x => ACAT_OF[x.id] === c[0]));
-      const inCat = k => k === 'all' ? A.ALL : k === 'home' ? d.map(A.byId).filter(Boolean) : A.ALL.filter(x => ACAT_OF[x.id] === k);
-      if (!vis.some(([, i]) => i === acat)) acat = 0;
-      $('.acats', root).innerHTML = vis.map(([c, i]) => `<button class="cat acat${i === acat ? ' sel' : ''}" data-ac="${i}" data-name="${esc(c[1])}" data-sub="${inCat(c[0]).length} ${inCat(c[0]).length === 1 ? 'app' : 'apps'}"><span>${c[1]}</span><small>${inCat(c[0]).length}</small></button>`).join('');
-      const list = inCat(ACATS[acat][0]);
-      $('.allg', root).innerHTML = list.length ? list.map(a => tile(a).replace('class="tile', `class="tile${d.includes(a.id) ? ' pinned' : ''}`).replace(/data-sub="[^"]*"/, `data-sub="${d.includes(a.id) ? 'On your home' : 'Not on your home'}"`)).join('') : '<div class="none">Nothing here yet. Press Yellow on any app to put it on your home.</div>';
-      { const g = $('.abody', root); if (g && g._cat !== acat) { g._cat = acat; g._y = 0; g.style.transform = ''; paintMore(g); } }
-      $('.p-apps', root).classList.toggle('ingrid', inGrid);
-      if (inGrid && list.length) setRows(byRows($$('.allg .tile', root)));
-      else { inGrid = false; setRows($$('.acats .acat', root).map(e => [e])); row = vis.findIndex(([, i]) => i === acat); col = 0; }
-      appsVis = vis.map(([, i]) => i);
+      const d = A.dock();
+      const secs = ACATS.slice(2).map(c => [c[1], A.shown().filter(x => ACAT_OF[x.id] === c[0])]).filter(x => x[1].length);
+      $('.allg', root).innerHTML = secs.map(([name, list]) => `<h2 class="ah">${esc(name)}</h2>` + list.map(a => tile(a).replace('class="tile', `class="tile${d.includes(a.id) ? ' pinned' : ''}`).replace(/data-sub="[^"]*"/, `data-sub="${d.includes(a.id) ? 'On your home' : 'Not on your home'}"`)).join('')).join('');
+      inGrid = true;
+      setRows(byRows($$('.allg .tile', root)));
     },
     settings() { buildSettings(); },
     notes() { buildNotes(); },
@@ -226,6 +220,7 @@ const PMCHome = (() => {
   const ACAT_OF = { iplayer: 'catchup', itvx: 'catchup', channel4: 'catchup', my5: 'catchup', u: 'catchup', stv: 'catchup', netflix: 'stream', disney: 'stream', prime: 'stream', appletv: 'stream', paramount: 'stream', nowtv: 'stream', rakuten: 'stream', pluto: 'stream', tubi: 'stream', plex: 'stream', youtube: 'stream', twitch: 'stream', tiktok: 'stream', spotify: 'music', applemusic: 'music', amazonmusic: 'music', bbcsounds: 'music', ytkids: 'kids', dazn: 'sport', xbox: 'games', news: 'info', weather: 'info', livetv: 'built', browser: 'built' };
   let acat = 0, inGrid = false, appsVis = [];
   function appsKey(k) {
+    return false;
     if (!inGrid) {
       if (k === 'ArrowUp' || k === 'ArrowDown') { const to = row + (k === 'ArrowUp' ? -1 : 1); if (to < 0 || to >= appsVis.length) return true; acat = appsVis[to]; snd('move'); BUILD.apps(); paint(); return true; }
       if (k === 'ArrowRight' || k === 'Enter') { if (!$$('.allg .tile', root).length) return true; acat = appsVis[row] ?? acat; inGrid = true; row = 0; col = 0; snd('move'); BUILD.apps(); paint(); return true; }
@@ -303,6 +298,7 @@ const PMCHome = (() => {
     if (a.id === 'browser') { if (kids()) return snd('wrong'); snd('select'); return browser.open(); }
     if (!B.state.tv && a.web) { snd('select'); A.used({ kind: 'app', id: a.id, name: a.name }); return browser.open(a.web); }
     if (!B.state.tv) { snd('wrong'); return toast('Your TV isn’t linked yet. See Settings › TV link.'); }
+    if (a.web && !A.installed(a)) { snd('select'); A.used({ kind: 'app', id: a.id, name: a.name }); return browser.open(a.web); }   // not on this TV: its website opens in PMC TV
     snd('select'); A.used({ kind: 'app', id: a.id, name: a.name });
     await A.open(a);
     root.classList.add('leaving');
@@ -373,7 +369,7 @@ const PMCHome = (() => {
     const q = query.trim().toLowerCase();
     let html = '';
     if (q) {
-      const apps = A.ALL.filter(a => a.name.toLowerCase().includes(q));
+      const apps = A.shown().filter(a => a.name.toLowerCase().includes(q));
       const chans = B.state.channels.filter(c => c.name.toLowerCase().includes(q) || String(c.number).startsWith(q) || (c.now && c.now.title.toLowerCase().includes(q)));
       const srcs = B.state.sources.filter(s => s.name !== 'TV' && (s.name + ' ' + (s.label || '')).toLowerCase().includes(q));
       html = apps.slice(0, 6).map(tile).join('') +
@@ -439,7 +435,6 @@ const PMCHome = (() => {
     c.push({ name: 'Home screen', icon: 'home', help: 'What your home shows and how big it is.', rows: [
       { k: 'Start on', help: 'The page PMC TV opens to after you pick who is watching.', choice: ['Home', 'Live TV'], value: l.start, set: v => setLook('start', v) },
       { k: 'Apps in a row', help: 'Fewer apps in a row makes each tile bigger.', choice: ['5', '6', '7', '8'], value: l.cols, set: v => setLook('cols', v) },
-      { k: 'App names', help: 'Show an app’s name under it all the time, or only when it is selected.', choice: ['When selected', 'Always'], value: l.names, set: v => setLook('names', v) },
       yesNo('Show inputs', l.inputs, v => setLook('inputs', v), 'Show HDMI and other inputs at the top of your home.'),
       { k: 'Choose your apps', help: 'Pick which apps are on your home and put them in order.', act: () => { acat = 1; inGrid = false; show('apps', { fresh: true }); } },
     ] });
@@ -449,8 +444,6 @@ const PMCHome = (() => {
     ] });
     c.push({ name: 'Screensaver', icon: 'moon', help: 'What happens when nobody is using the TV.', rows: [
       { k: 'Starts after', help: 'How long before the clock screensaver appears.', choice: SAVER.map(m => m ? m + ' min' : 'Never'), value: l.saver ? l.saver + ' min' : 'Never', set: v => setLook('saver', parseInt(v) || 0) },
-      yesNo('Move the picture slightly', l.shift, v => setLook('shift', v), 'Nudges everything a few pixels every so often so nothing stays in exactly the same spot. Protects OLED screens.'),
-      yesNo('Dim when idle', l.dim, v => setLook('dim', v), 'Softens the menu, clock and hints after a minute with no button pressed. Protects OLED screens.'),
       { k: 'Then the TV turns off', help: 'How long after the screensaver starts before the TV goes to standby.', choice: OFF.map(m => m ? 'After ' + m + ' min' : 'Never'), value: l.off ? 'After ' + l.off + ' min' : 'Never', set: v => setLook('off', parseInt(v.replace(/\D/g, '')) || 0) },
     ] });
     c.push({ name: 'Audio', icon: 'volume', help: 'Volume and the sounds PMC TV makes.', rows: [
@@ -461,22 +454,12 @@ const PMCHome = (() => {
     c.push({ name: 'Accessibility', icon: 'eye', help: 'Make PMC TV easier to see and use.', rows: [
       { k: 'Size of everything', help: 'Makes all text and tiles smaller or bigger.', choice: ['Compact', 'Normal', 'Large'], value: l.size, set: v => setLook('size', v) },
       { k: 'Contrast', help: 'High contrast makes text brighter and edges clearer.', choice: ['Normal', 'High'], value: l.contrast, set: v => setLook('contrast', v) },
-      { k: 'Movement', help: 'Reduced turns off most sliding and fading.', choice: ['Full', 'Reduced'], value: l.motion, set: v => setLook('motion', v) },
       { k: 'Screen edge space', help: 'Space kept free around the edges, for TVs that cut the picture off.', choice: ['Small', 'Normal', 'Large'], value: l.safe, set: v => setLook('safe', v) },
-      yesNo('Button hints', l.hints, v => setLook('hints', v), 'Shows what each remote button does at the bottom of the screen.'),
-    ] });
-    c.push({ name: 'Time', icon: 'timer', help: 'How the clock looks.', rows: [
       { k: 'Clock', help: '24 hour (21:30) or 12 hour (9:30 pm).', choice: ['24 hour', '12 hour'], value: l.clock, set: v => setLook('clock', v) },
-      yesNo('Show the clock', l.showclock, v => setLook('showclock', v), 'Show the time at the top right.'),
     ] });
     c.push({ name: 'Notifications', icon: 'bell', help: 'Alerts about devices, the Pi link and your sleep timer.', rows: [
       yesNo('Pop-ups', l.pop, v => setLook('pop', v), 'Show a small message at the top right when something happens. They still go to the notification centre.'),
       yesNo('Device alerts', l.devnote, v => setLook('devnote', v), 'Tell me when something is plugged into or unplugged from an input.'),
-      { k: 'Open notifications', help: 'See everything that has happened.', act: () => show('notes', { fresh: true }) },
-      { k: 'Clear all', help: 'Remove every notification.', act: clearNotes },
-    ] });
-    c.push({ name: 'Live TV', icon: 'video', help: 'Your channels and guide.', rows: [
-      { k: 'Opens on', help: 'The tab Live TV opens to.', choice: ['Channels', 'Guide', 'Favourites'], value: l.ltab, set: v => { setLook('ltab', v); ltab = ({ Channels: 'now', Guide: 'guide', Favourites: 'fav' })[v]; } },
     ] });
     c.push({ name: 'People', icon: 'users', help: 'Who uses this TV. Each person has their own home, colours and PIN.', rows: [
       ...(many ? [{ k: 'Switch person', help: 'Go back to who’s watching.', act: () => PMCSYS.go('login') }] : []),
@@ -485,20 +468,14 @@ const PMCHome = (() => {
     ] });
     const ins = s.tv ? s.sources.filter(x => x.name !== 'TV').map(devOf) : [];
     if (ins.length) c.push({ name: 'Inputs', icon: 'device', help: 'Name, hide or change the icon of your TV’s inputs.', rows: ins.map(x => ({ k: x.name, help: 'Rename it, change its icon, or hide it from your home.', info: (x.hidden ? 'Hidden · ' : '') + (x.label || 'Manage'), act: () => manageInput(x) })) });
-    const gated = A.dock().map(A.byId).filter(a => a && a.profiles);
-    if (gated.length) c.push({ name: 'App profiles', icon: 'apps', help: 'Which profile inside an app opens for you.', rows: gated.map(a => ({ k: `${a.name} opens as`, help: 'Pick a profile or choose Ask me to be asked every time.', choice: ORD, value: ORD[A.pickFor(a)] || ORD[0], set: v => A.setPick(a.id, ORD.indexOf(v)) })) });
     const addr = B.address().replace(/^ws:\/\//, '').replace(/:8765$/, '');
     const guideOk = s.channels.some(x => x.now);
     c.push({ name: 'Network', icon: 'link', help: 'The link between PMC TV, the Pi and your TV.', rows: [
       { k: 'Pi bridge', help: 'Whether PMC TV can reach the Pi.', info: s.online ? 'Linked' : 'Not found', good: s.online },
       { k: 'TV', help: 'Whether the TV answers commands.', info: s.tv ? 'Answering' : 'Not answering', good: s.tv },
       { k: 'TV guide', help: 'Whether the channel guide has loaded.', info: guideOk ? 'Up to date' : 'Not loaded', good: guideOk },
-      { k: 'Pi address', help: 'The Pi’s address on your network. Only change this if you moved the Pi.', info: addr || 'Not set', act: () => osk.open({ value: addr, keys: 'ip', title: 'Pi address', done: v => { B.setAddress(v); toast(v ? 'Linking to ' + v : 'Pi address cleared'); keepRow(); } }) },
-    ] });
-    c.push({ name: 'Remotes and devices', icon: 'mobile', help: 'Phone remote and your TV’s own menus.', rows: [
       { k: 'Phone remote', help: 'Open this address on a phone on the same Wi-Fi to use it as a remote.', info: location.host ? location.host + '/remote/' : 'Needs the Pi' },
-      { k: 'TV’s own menu', help: 'Opens the TV’s picture, sound and network menus.', info: 'Open', act: () => { if (!B.key('KEY_MENU')) toast('Your TV isn’t linked yet.'); } },
-      { k: 'TV’s own home', help: 'Goes to the TV’s own home screen.', info: 'Open', act: () => { if (!B.key('KEY_HOME')) toast('Your TV isn’t linked yet.'); } },
+      { k: 'Pi address', help: 'The Pi’s address on your network. Only change this if you moved the Pi.', info: addr || 'Not set', act: () => osk.open({ value: addr, keys: 'ip', title: 'Pi address', done: v => { B.setAddress(v); toast(v ? 'Linking to ' + v : 'Pi address cleared'); keepRow(); } }) },
     ] });
     c.push({ name: 'Power', icon: 'bolt', help: 'Sleep, rest, restart, or leave PMC TV.', rows: [
       { k: 'Sleep timer', help: 'Turns the TV off after this long.', choice: SLEEPS.map(sleepName), value: sleepName(sleepMin), set: v => setSleep(parseInt(v) || 0) },
@@ -513,12 +490,13 @@ const PMCHome = (() => {
       { k: 'Restart PMC TV', help: 'Reloads PMC TV. Nothing is lost.', act: () => location.reload() },
     ] });
     c.forEach(x => x.rows.forEach(r => { if (r.choice && r.choice.length >= 3 && SLIDE_KEYS.includes(r.k)) r.slide = true; }));
-    if (many && PMCSYS.current()) { const who = PMCSYS.current().name; c.forEach(x => { if (['Home screen', 'Themes', 'Screensaver', 'Audio', 'Accessibility', 'Time', 'Notifications', 'Live TV', 'App profiles'].includes(x.name)) x.help += ' Only for ' + who + '.'; }); }
     return c;
   }
   function buildSettings() {
     cats = CATS(); cat = Math.min(cat, cats.length - 1);
-    $('.cats', root).innerHTML = cats.map((c, i) => `<button class="cat${i === cat ? ' sel' : ''}" data-c="${i}">${I(c.icon)}<span>${c.name}</span></button>`).join('');
+    $('.cats', root).innerHTML = cats.map((c, i) => `<button class="cat${i === cat ? ' sel' : ''}" data-c="${i}"><span>${c.name}</span>${I('right', '2.4vh')}</button>`).join('');
+    { const o = $('.opts', root); if (o._in !== inOpts || o._cat !== cat) { o._in = inOpts; o._cat = cat; o._y = 0; o.style.transform = ''; } }
+    { const pg = $('.p-settings', root); pg.classList.toggle('insec', inOpts); $('h1', pg).textContent = inOpts ? cats[cat].name : 'Settings'; }
     $('.opts', root).innerHTML = cats[cat].rows.map((r, i) => {
       let v = '';
       if (r.slider) v = r.value == null ? '<span class="dim">Not linked</span>' : `<span class="slider" style="--s:${r.value / 100}"><i></i><b></b></span><span class="n">${r.value}</span>`;
@@ -655,8 +633,8 @@ const PMCHome = (() => {
 
   // ================================================================ the PMC TV browser: pages read by the Pi, laid out here
   const browser = (() => {
-    const el = $('.browser', root), addr = $('.addr', el), view = $('.bview', el), pg = $('.bpage', el), acts = $('.bacts', el);
-    let isOpen = false, hist = [], cur = null, items = [], nbar = 1, fi = 0, y = 0, loading = false;
+    const el = $('.browser', root), addr = $('.addr', el), view = $('.bview', el), pg = $('.bpage', el), acts = $('.bacts', el), nav = $('.bnav', el);
+    let isOpen = false, hist = [], fwd = [], cur = null, items = [], nbar = 1, ai = 0, fi = 0, y = 0, loading = false;
     const pid = () => (PMCSYS.current() && PMCSYS.current().id) || 'all';
     const HKEY = 'pmc-tv-history', BKEY = () => 'pmc-tv-bm-' + pid(), ZKEY = 'pmc-tv-bzoom';
     const DEF_BM = [{ title: 'BBC News', url: 'https://www.bbc.co.uk/news' }, { title: 'BBC Weather', url: 'https://www.bbc.co.uk/weather' }, { title: 'Wikipedia', url: 'https://en.wikipedia.org' }, { title: 'BBC Bitesize', url: 'https://www.bbc.co.uk/bitesize' }];
@@ -665,18 +643,16 @@ const PMCHome = (() => {
     const marks = () => jget(BKEY(), null) || DEF_BM;
     const saveMarks = m => jset(BKEY(), m);
     const zoom = () => jget(ZKEY, 1);
-    const ZOOMS = [1, 1.25, 1.5], ZN = ['Text size: normal', 'Text size: bigger', 'Text size: biggest'];
+    const ZOOMS = [1, 1.25, 1.5, 1.75];
     const isSaved = () => cur && cur.kind === 'page' && marks().some(m => m.url === cur.url);
+    const tb = (a, icon, name, on = true) => `<button class="bch${on ? '' : ' dis'}" data-a="${a}" data-n="${name}">${I(icon, '3vh')}</button>`;
     function chips() {
-      const page = cur && cur.kind === 'page', url = cur && (cur.url || (cur.req && cur.req.url));
-      acts.innerHTML =
-        (page ? `<button class="bch" data-a="mark">${I(isSaved() ? 'check' : 'star', '2.6vh')}<span>${isSaved() ? 'Saved' : 'Save'}</span></button>` : '') +
-        (url ? `<button class="bch" data-a="full">${I('globe', '2.6vh')}<span>Full site</span></button>` : '') +
-        `<button class="bch" data-a="size">${I('eye', '2.6vh')}<span>Text ${['normal', 'bigger', 'biggest'][ZOOMS.indexOf(zoom())] || 'normal'}</span></button>` +
-        (cur ? `<button class="bch" data-a="home">${I('home', '2.6vh')}<span>Start</span></button>` : '') +
-        `<button class="bch" data-a="close">${I('close', '2.6vh')}<span>Close</span></button>`;
+      const page = cur && cur.kind === 'page';
+      nav.innerHTML = tb('back', 'left', 'Back', hist.length > 0 || !!cur) + tb('fwd', 'right', 'Forward', fwd.length > 0) + tb('reload', 'redo', 'Refresh', !!cur);
+      acts.innerHTML = tb('mark', isSaved() ? 'star' : 'bookmark', isSaved() ? 'Saved' : 'Save page', page) + tb('zout', 'zoomout', 'Text smaller', zoom() > ZOOMS[0]) + tb('zin', 'zoomin', 'Text bigger', zoom() < ZOOMS[ZOOMS.length - 1]) + tb('home', 'home', 'Start page') + tb('close', 'close', 'Close');
     }
-    function open(q) { isOpen = true; el.classList.add('on'); hist = []; cur = null; pg.style.setProperty('--bz', zoom()); if (q) return /^https?:\/\//.test(q) ? go({ url: q }) : go({ q }); start(); }
+    const collect = () => { const n = $$('.bch', nav), r = $$('.bch', acts); items = [...n, addr, ...r, ...$$('[data-href]', pg)]; ai = n.length; nbar = n.length + 1 + r.length; };
+    function open(q) { isOpen = true; el.classList.add('on'); hist = []; fwd = []; cur = null; pg.style.setProperty('--bz', zoom()); if (q) return /^https?:\/\//.test(q) ? go({ url: q }) : go({ q }); start(); }
     function close() { isOpen = false; el.classList.remove('on'); osk.close(); }
     function start() {
       cur = null; addr.innerHTML = `${I('search', '2.4vh')}<span class="ph">Search or type a web address</span>`;
@@ -686,23 +662,20 @@ const PMCHome = (() => {
         (r.length ? `<div class="lab">Recent</div>` + r.map(x => `<a class="res" data-href="${esc(x.url)}"><b>${esc(x.title)}</b><span>${esc(x.url.replace(/^https?:\/\//, ''))}</span></a>`).join('') : '');
       layout(true);
     }
-    function askFull(url) {
-      if (!/^https?:\/\//.test(url)) url = 'https://' + url;
-      nd.ask('Open the full site?', 'This leaves PMC TV and opens the real page in your TV’s own browser. Many sites are very bright. Press Back on your remote to come back.', [{ t: 'Open', main: 1, icon: 'globe', run: () => { location.href = url; } }, { t: 'Stay here' }]);
-    }
+    function fullSite(url) { if (!/^https?:\/\//.test(url)) url = 'https://' + url; location.href = url; }
     function typeAddress() {
       osk.open({ keys: 'web', at: 'top', value: cur && cur.kind === 'page' ? cur.url : '', okLabel: 'Go', max: 200,
         done: v => { if (!v) return; go(/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(v) || /^https?:\/\//.test(v) ? { url: /^https?:\/\//.test(v) ? v : 'https://' + v } : { q: v }); } });
     }
     async function go(req, back) {
-      if (!B.online) { snd('wrong'); if (req.url) return askFull(req.url); return toast('Searching needs the Pi. You can still open a web address.'); }
+      if (!B.online) { if (req.url) return fullSite(req.url); snd('wrong'); return toast('Searching needs the Pi. You can still open a web address.'); }
       if (loading) return; loading = true;
       addr.innerHTML = `${I('globe', '2.4vh')}<span class="ph">Loading…</span>`; addr.classList.add('busy');
       let r;
       try { r = await B.browse(req); } catch (e) { r = { kind: 'error', title: 'This page didn’t load' }; }
       loading = false; addr.classList.remove('busy');
       if (!isOpen) return;
-      if (cur && !back) hist.push(cur.req);
+      if (cur && !back) { hist.push(cur.req); fwd = []; }
       cur = { ...r, req };
       render(r);
     }
@@ -723,7 +696,7 @@ const PMCHome = (() => {
       }
       layout(false);
     }
-    function layout(linksFirst) { chips(); items = [addr, ...$$('.bch', acts), ...$$('[data-href]', pg)]; nbar = 1 + $$('.bch', acts).length; fi = linksFirst && items.length > nbar ? nbar : 0; scrollTo(0); paintB(); }
+    function layout(linksFirst) { chips(); collect(); fi = linksFirst && items.length > nbar ? nbar : ai; scrollTo(0); paintB(); }
     const scrollTo = v => { y = Math.max(0, Math.min(v, Math.max(0, pg.offsetHeight - view.clientHeight + 40))); pg.style.transform = `translateY(${-y}px)`; };
     function paintB() {
       items.forEach(i => i.classList.remove('f')); const f = items[fi]; if (!f) return; f.classList.add('f');
@@ -734,7 +707,7 @@ const PMCHome = (() => {
     function step(d) {
       const vh = view.clientHeight;
       if (fi < nbar) { if (d > 0 && items[nbar]) { fi = nbar; snd('move'); scrollTo(0); paintB(); } return; }
-      if (d < 0 && fi === nbar) { fi = 0; scrollTo(0); snd('move'); return paintB(); }
+      if (d < 0 && fi === nbar) { fi = ai; scrollTo(0); snd('move'); return paintB(); }
       const next = items[fi + d];
       if (next) {
         const top = next.offsetTop - y;
@@ -749,17 +722,22 @@ const PMCHome = (() => {
         items.forEach(i => i.classList.remove('f')); fi = j >= nbar ? j : fi; items[fi].classList.add('f');
       }
     }
+    function refocus(name) { chips(); collect(); const i = items.findIndex(x => x.dataset && x.dataset.a === name); fi = i >= 0 ? i : ai; paintB(); }
+    function back() { if (hist.length) { if (cur) fwd.push(cur.req); return go(hist.pop(), true); } if (cur) { cur = null; return start(); } close(); }
     function act(f) {
       const a = f.dataset.a;
       if (f === addr) return typeAddress();
+      if (f.classList.contains('dis')) return snd('wrong');
       if (a === 'close') return close();
       if (a === 'home') return start();
-      if (a === 'full') return askFull((cur && (cur.url || (cur.req && cur.req.url))) || '');
-      if (a === 'size') { const n = ZOOMS[(ZOOMS.indexOf(zoom()) + 1) % ZOOMS.length]; jset(ZKEY, n); pg.style.setProperty('--bz', n); chips(); items = [addr, ...$$('.bch', acts), ...$$('[data-href]', pg)]; fi = items.findIndex(i => i.dataset.a === 'size'); return paintB(); }
+      if (a === 'back') return back();
+      if (a === 'fwd') { const r = fwd.pop(); if (r) { if (cur) hist.push(cur.req); return go(r, true); } return; }
+      if (a === 'reload') return cur && go(cur.req, true);
+      if (a === 'zin' || a === 'zout') { const i = ZOOMS.indexOf(zoom()), n = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + (a === 'zin' ? 1 : -1)))]; jset(ZKEY, n); pg.style.setProperty('--bz', n); return refocus(n === ZOOMS[ZOOMS.length - 1] && a === 'zin' ? 'zout' : n === ZOOMS[0] && a === 'zout' ? 'zin' : a); }
       if (a === 'mark') {
         let m = marks(); const had = isSaved();
         m = had ? m.filter(x => x.url !== cur.url) : [{ title: cur.title || cur.url, url: cur.url }, ...m].slice(0, 12);
-        saveMarks(m); toast(had ? 'Bookmark taken away' : 'Saved to your bookmarks'); chips(); items = [addr, ...$$('.bch', acts), ...$$('[data-href]', pg)]; fi = items.findIndex(i => i.dataset.a === 'mark'); return paintB();
+        saveMarks(m); toast(had ? 'Bookmark taken away' : 'Saved to your bookmarks'); return refocus('mark');
       }
       if (f.dataset.href) go({ url: f.dataset.href });
     }
@@ -772,11 +750,11 @@ const PMCHome = (() => {
       if (k === 'ArrowLeft' && fi < nbar) { if (fi > 0) { fi--; snd('move'); paintB(); } return true; }
       if (['ColorF2Yellow', 'Yellow', 'y', 'Y', '*'].includes(k)) { const f = items[fi]; if (f && f.dataset.bm != null) { const m = marks(); m.splice(+f.dataset.bm, 1); saveMarks(m); snd('back'); toast('Bookmark taken away'); start(); } return true; }
       if (k === 'Enter' || k === ' ') { const f = items[fi]; if (!f) return true; press(f); snd('select'); act(f); return true; }
-      if (BACKS.includes(k)) { snd('back'); if (hist.length) go(hist.pop(), true); else if (cur) start(); else close(); return true; }
+      if (BACKS.includes(k)) { snd('back'); back(); return true; }
       return true;
     }
     pg.addEventListener('click', e => { const a = e.target.closest('[data-href]'); if (a) { fi = items.indexOf(a); paintB(); go({ url: a.dataset.href }); } });
-    acts.addEventListener('click', e => { const b = e.target.closest('.bch'); if (b) { fi = items.indexOf(b); paintB(); act(b); } });
+    [acts, nav].forEach(h => h.addEventListener('click', e => { const b = e.target.closest('.bch'); if (b) { fi = items.indexOf(b); paintB(); act(b); } }));
     addr.addEventListener('click', typeAddress);
     return { open, close, key, render, get on() { return isOpen; } };
   })();
@@ -1182,7 +1160,7 @@ const PMCHome = (() => {
   const blocked = () => coe.open || browser.on || osk.on || qb.on;
   function settingsPointer(e) {
     const t = e.target, cEl = t.closest('.cat'), oEl = t.closest('.opt:not(.ro)');
-    if (cEl) { cat = +cEl.dataset.c; inOpts = false; snd('move'); buildSettings(); zone = 'page'; paint(); return true; }
+    if (cEl) { cat = +cEl.dataset.c; inOpts = true; row = 0; snd('move'); buildSettings(); zone = 'page'; paint(); return true; }
     if (!oEl) return false;
     const idx = +oEl.dataset.r, arr = t.closest('.arr'), sl = t.closest('.slider');
     if (!inOpts) { inOpts = true; buildSettings(); }
@@ -1198,7 +1176,7 @@ const PMCHome = (() => {
     if (blocked()) return;
     if (page === 'settings') {
       const cEl = e.target.closest('.cat'), oEl = e.target.closest('.opt:not(.ro)');
-      if (cEl) { const i = +cEl.dataset.c; if (i !== cat || inOpts) { cat = i; inOpts = false; buildSettings(); zone = 'page'; paint(); } return; }
+      if (cEl) { const i = +cEl.dataset.c; if (i !== cat || inOpts || zone !== 'page' || row !== i) { cat = i; inOpts = false; buildSettings(); zone = 'page'; paint(); } return; }
       if (oEl) {
         const idx = +oEl.dataset.r; if (!inOpts) { inOpts = true; buildSettings(); }
         const el = $(`.opts .opt[data-r="${idx}"]`, root), ri = rows.findIndex(x => x[0] === el);
