@@ -578,3 +578,27 @@ body[data-idle] #home .page{filter:brightness(.62);transition:filter 5s}
 #home .menu .mi.me .pfp{transition:transform .14s var(--x),box-shadow .14s var(--x),outline-color .14s;outline:3px solid transparent;outline-offset:3px}
 #home .menu .mi.me.f .pfp{outline-color:var(--white);transform:translate(-3px,-3px);box-shadow:6px 6px 0 var(--acc)}
 #home .menu .mi.me.press .pfp{transform:translate(1px,1px);box-shadow:2px 2px 0 var(--acc)}
+
+/* ===== Roku home: no title, no labels, one grid of wide tiles ===== */
+#home .p-home .hd,#home .tiles .sec{display:none}
+#home .tw{top:calc(11*var(--v))}
+#home .tiles{grid-template-columns:1fr;gap:calc(2.4*var(--v))}
+#home .tiles .grid{display:grid;grid-template-columns:repeat(var(--cols,5),minmax(0,1fr));gap:calc(2.6*var(--v)) calc(2.2*var(--v));margin:0}
+#home .tile .face::before{padding-top:56.25%}
+#home .tile .lg.mk svg{width:46%;max-height:70%}
+#home .tile.inp .lg,#home .tile.web .lg,#home .tile.add .lg{padding-bottom:calc(2.2*var(--v))}
+#home .tile .nm{display:none}
+#home .tile.f .face{transform:scale(1.07);box-shadow:0 calc(1*var(--v)) calc(3*var(--v)) #000;border-color:var(--white);translate:none;z-index:2}
+#home .tile.press .face{transform:scale(1.02);filter:none}
+#home .tile.f .nm{display:block}
+/* the profile picture is gone from the rail; switching person lives in Settings > People */
+#home .menu .mi.me{display:none}
+/* light on the Pi: nothing that repaints the whole screen */
+#home .page{transition:none}
+body[data-idle] #gl{filter:none}
+body[data-idle] #home .page{filter:none;opacity:.72;transition:opacity 5s}
+#home .p-apps .abody .grid{grid-template-columns:repeat(var(--cols,5),minmax(0,1fr))}
+#home .p-apps .tile .face::before{padding-top:56.25%}
+#home .tiles .strip .tile.live{grid-column:auto}
+#home .tiles .strip .tile .face,#home .tiles .strip .tile:not(.live) .face,#home .tiles .strip .tile.live .face{aspect-ratio:auto;height:auto}
+#home .tiles .strip{align-items:start}

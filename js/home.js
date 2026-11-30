@@ -80,7 +80,7 @@ const PMCHome = (() => {
   const SOUNDS = { Off: 0, Low: .45, Medium: 1, High: 1.6 };
   const SAVER = [5, 10, 15, 30, 0], OFF = [15, 30, 60, 0];
   const lkey = () => 'pmc-tv-look-' + (PMCSYS.current()?.id || 'all');
-  function look() { let l = {}; try { l = JSON.parse(localStorage.getItem(lkey())) || {}; } catch (e) {} return { theme: 'Green', bg: 'Moving waves', sounds: 'Medium', saver: 10, off: 15, size: 'Normal', safe: 'Normal', motion: 'Full', clock: '24 hour', showclock: 'On', kids: 'Off', pop: 'On', devnote: 'On', contrast: 'Normal', names: 'When selected', hints: 'On', inputs: 'On', cols: '8', start: 'Home', ltab: 'Channels', shift: 'On', dim: 'On', ...l }; }
+  function look() { let l = {}; try { l = JSON.parse(localStorage.getItem(lkey())) || {}; } catch (e) {} return { theme: 'Green', bg: 'Plain', sounds: 'Medium', saver: 10, off: 15, size: 'Normal', safe: 'Normal', motion: 'Full', clock: '24 hour', showclock: 'On', kids: 'Off', pop: 'On', devnote: 'On', contrast: 'Normal', names: 'When selected', hints: 'On', inputs: 'On', cols: '5', start: 'Home', ltab: 'Channels', shift: 'On', dim: 'On', ...l }; }
   const kidsOf = id => { try { return (JSON.parse(localStorage.getItem('pmc-tv-look-' + id)) || {}).kids === 'On'; } catch (e) { return false; } };
   function setLookFor(id, k, v) { let l = {}; try { l = JSON.parse(localStorage.getItem('pmc-tv-look-' + id)) || {}; } catch (e) {} l[k] = v; try { localStorage.setItem('pmc-tv-look-' + id, JSON.stringify(l)); } catch (e) {} }
   function setLook(k, v) { const l = look(); l[k] = v; try { localStorage.setItem(lkey(), JSON.stringify(l)); } catch (e) {} applyLook(); }
@@ -95,7 +95,7 @@ const PMCHome = (() => {
     const de = document.documentElement.style, SZ = { Compact: .74, Normal: .82, Large: .92 }, SF = { Small: [1.4, 1.8], Normal: [2.4, 3.2], Large: [3.6, 4.8] };
     de.setProperty('--v', (SZ[l.size] || .82) + 'vh');
     const sf = SF[l.safe] || SF.Normal; de.setProperty('--sx', sf[0] + 'vw'); de.setProperty('--sy', sf[1] + 'vh');
-    de.setProperty('--cols', l.cols || '8');
+    de.setProperty('--cols', l.cols || '5');
     root.dataset.motion = l.motion === 'Reduced' ? 'reduced' : 'full'; root.dataset.names = l.names === 'Always' ? 'always' : 'focus'; root.dataset.kids = l.kids === 'On' ? 'on' : 'off'; root.dataset.hints = l.hints === 'Off' ? 'off' : 'on'; root.dataset.contrast = l.contrast === 'High' ? 'high' : 'normal'; root.dataset.clock = l.showclock === 'Off' ? 'off' : 'on';
     tick();
   }
@@ -142,7 +142,7 @@ const PMCHome = (() => {
   function move(dx, dy) {
     if (zone === 'menu') {
       if (dx > 0) { if (!rows.length) return; zone = 'page'; snd('move'); return paint(); }
-      if (dy) { let to = menuF + dy; while (to >= 0 && to < menu.length && kids() && KIDS_HIDE.includes(menu[to].dataset.go)) to += dy; if (to >= 0 && to < menu.length && to !== menuF) { menuF = to; snd('move'); paint(); } }
+      if (dy) { let to = menuF + dy; while (to >= 0 && to < menu.length && (menu[to].dataset.go === 'profile' || (kids() && KIDS_HIDE.includes(menu[to].dataset.go)))) to += dy; if (to >= 0 && to < menu.length && to !== menuF) { menuF = to; snd('move'); paint(); } }
       return;
     }
     if (dx) {
@@ -527,6 +527,7 @@ const PMCHome = (() => {
     if (k === 'ArrowLeft' || k === 'ArrowRight') {
       const d = k === 'ArrowRight' ? 1 : -1;
       if (r && r.slider) { if (!B.setVolume((B.state.volume || 0) + d * 2)) toast('Your TV isn’t linked yet.'); else snd('move'); return true; }
+      if (r && (r.tick || r.choice) && d < 0) { inOpts = false; snd('move'); buildSettings(); paint(); return true; }   // Left always goes back, except on sliders
       if (r && r.tick) { r.set(r.value === 'On' ? 'Off' : 'On'); snd('move'); keepRow(); return true; }
       if (r && r.choice) { const i = r.choice.indexOf(r.value), j = Math.max(0, Math.min(r.choice.length - 1, i + d)); if (i !== j) { r.set(r.choice[j]); snd('move'); keepRow(); } return true; }
       if (d < 0) { inOpts = false; snd('move'); buildSettings(); paint(); }
