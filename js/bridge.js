@@ -113,6 +113,7 @@ const HardwareBridge = (() => {
   function channel(n) { if (!state.tv) return false; return send({ t: 'channel', number: +n }); }
   function launch(a, pick) { if (!state.tv) return false; return send({ t: 'launch', id: a.id, names: a.vidaa || [a.name], pick: pick || 0 }); }
   const key = k => state.tv && send({ t: 'key', key: k });
+  const leave = () => send({ t: 'leave' });
   const standby = () => state.tv && send({ t: 'power' });     // KEY_POWER: Fast Boot standby
   const ready = scene => send({ t: 'ready', scene });          // tells the watchdog PMC TV is in front
   const browse = o => request({ t: 'browse', ...o });
@@ -128,7 +129,7 @@ const HardwareBridge = (() => {
   addEventListener('online', () => connect(true));
   setTimeout(() => connect(true), 0);
   return {
-    on, state, address, setAddress, connect, setVolume, toggleMute, setSource, channel, launch, key, standby, ready, browse, coe, iconFor,
+    on, state, address, setAddress, connect, setVolume, toggleMute, setSource, channel, launch, key, leave, standby, ready, browse, coe, iconFor,
     get online() { return state.online; },
   };
 })();

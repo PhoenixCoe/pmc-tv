@@ -33,6 +33,7 @@
     const r = await api('/profiles');
     if (r && Array.isArray(r.profiles)) { profiles = r.profiles; lastId = r.last; }
     else profiles = [];
+    if (current) current = profiles.find(x => x.id === current.id) || current;   // keep the signed-in person's colour and name up to date
     buildList();
   }
   async function checkPin(p, pin) {
@@ -272,7 +273,7 @@
                           else if (OFF_MS) standbyTimer = setTimeout(toStandby, OFF_MS);
                           restAsked = false; },
                 draw(t) { restClock = t; fadeOutAll(t, .6); tintTo = toLab([.2, .475, .341]);
-                          waves(restFrom + (1 - restFrom) * sm((t - (restFrom ? 0 : .3)) / 1.6)); show(saver, sm((t - .9) / 1)); },
+                          { const k = sm((t - (restFrom ? 0 : .3)) / 1.6); waves((restFrom + (1 - restFrom) * k) * (1 - .4 * k)); } show(saver, sm((t - .9) / 1)); },
                 leave() { clearTimeout(standbyTimer); } },
     wake:     { len: 1.1, next: () => wakeTo,
                 enter() { api('/tv/on', {}); PMCSound.play('wake'); if (!needsPicker()) PMCHome.enter(); wakeFrom = sm((restClock - .3) / 1.6); wakeTo = needsPicker() ? 'login' : 'home'; },

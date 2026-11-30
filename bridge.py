@@ -46,6 +46,8 @@ DEFAULTS = {
     'ws_port': 8765,
     'app_name': 'PMC TV',              # what PMC TV is called in the TV's app list
     'watchdog': True,
+    'autostart': True,                 # open PMC TV on the TV every time it switches on
+    'leave_minutes': 10,               # how long Leave PMC TV lets the TV's own screens stay
     'allow_buttons': ['Netflix', 'YouTube', 'Prime Video', 'Amazon', 'Disney+', 'BBC iPlayer', 'Freeview Play'],
     'block': ['Rakuten TV', 'Rakuten', 'VIDAA Free', 'VIDAA Store', 'Gaming', 'Amazon Alexa'],
     'streams': str(HOME / 'streams.m3u'),
@@ -462,6 +464,9 @@ class Bridge:
         self.expect = None          # (app name, until): an app PMC TV just opened, so the watchdog leaves it alone
         self.front = True           # PMC TV is believed to be in front
         self.last_relaunch = 0
+        self.paused = 0             # until this time the watchdog stands down (someone chose Leave PMC TV)
+        self.ready = False          # the PMC TV page has loaded on the TV
+        self.starts = 0
         self.streams = read_streams(conf['streams'])
         self.guide = Guide(conf.get('guide_nid', 64865))
 
@@ -469,6 +474,11 @@ class Bridge:
     def from_tv(self, ev):
         if ev['t'] == 'tvstate':
             return self.watchdog(ev['data'])
+        if ev['t'] == 'tv' and ev.get('value') and self.c.get('autostart', True):
+            self.ready = False                           # the TV just came on (or the Pi just started): take it over
+            self.starts = 0
+            if self.loop:
+                self.loop.call_soon_threadsafe(lambda: self.loop.create_task(self.take_over()))
         if ev['t'] == 'sources':
             pass
         self.broadcast(ev)
@@ -483,7 +493,7 @@ class Bridge:
         if 'sleep' in kind:
             self.tv.power = 'standby'
             return self.broadcast({'t': 'power', 'value': 'standby'})
-        if not self.c.get('watchdog'):
+        if not self.c.get('watchdog') or time.time() < self.paused:
             return
         ours = self.c['app_name'].lower()
         if kind == 'app' and name.lower() == ours:
@@ -504,6 +514,16 @@ class Bridge:
                 return                                   # a shortcut button that's allowed
             log('unexpected app', name)
             return self.relaunch()
+
+    async def take_over(self):
+        """The TV has just come on: open PMC TV as soon as the TV is ready, and keep trying until its page has loaded."""
+        for wait in (5, 8, 12):
+            await asyncio.sleep(wait)
+            if self.ready or time.time() < self.paused or not self.tv.connected or not self.c.get('watchdog'):
+                return
+            log('opening PMC TV on the TV')
+            self.last_relaunch = 0
+            self.relaunch()
 
     def relaunch(self):
         if time.time() - self.last_relaunch < 1.5:
@@ -548,12 +568,18 @@ class Bridge:
         tv, t = self.tv, m.get('t')
         if t == 'ping':
             return {'t': 'pong'}
+        if t == 'leave':                                    # Leave PMC TV: stand down for a while so VIDAA's home can stay
+            self.paused = time.time() + int(self.c.get('leave_minutes', 10)) * 60
+            self.front = False
+            log('left PMC TV on purpose; watchdog paused')
+            return None
         if t == 'hello' or t == 'refresh':
             tv.ask()
             self.streams = read_streams(self.c['streams'])
             return self.state()
         if t == 'ready':
             self.front = True
+            self.ready = True
             return None
         if t == 'volume':
             tv.volume = max(0, min(100, int(m.get('value', 0))))
