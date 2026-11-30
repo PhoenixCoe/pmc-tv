@@ -30,6 +30,7 @@ const PMCHome = (() => {
       <button class="mi" data-go="apps">${I('apps')}<span class="t">Apps</span></button>
       <button class="mi coe" data-go="coe"><img src="logos/coe-star.svg" alt=""><span class="t">Coe</span></button>
       <button class="mi" data-go="settings">${I('gear')}<span class="t">Settings</span></button>
+      <div class="tl"><button class="mi sm" data-tool="mute">${I('volume')}<span class="t">Mute</span></button><button class="mi sm" data-tool="rest">${I('moon')}<span class="t">Rest</span></button><button class="mi sm" data-tool="power">${I('bolt')}<span class="t">Power</span></button></div>
     </aside>
     <div class="top"><span class="link"></span><span class="vol"></span><span class="clock"></span></div>
 
@@ -63,6 +64,7 @@ const PMCHome = (() => {
     <button class="qhot" aria-label="Quick settings"></button><div class="qb"></div>`;
 
   const menu = $$('.menu .mi', root);
+  const tool = t => { snd('select'); if (t === 'mute') { volKeyed = true; if (!B.toggleMute()) { volKeyed = false; toast('Your TV isn’t linked yet.'); } else showHud(); } else if (t === 'rest') PMCSYS.rest(); else PMC.openPower(); };
   let page = null, zone = 'menu', menuF = 1, rows = [], row = 0, col = 0, memory = {};
 
   // ================================================================ looks: themes, per person
@@ -808,6 +810,7 @@ const PMCHome = (() => {
   function activate() {
     if (zone === 'menu') {
       const el = menu[menuF], g = el.dataset.go; press(el);
+      if (el.dataset.tool) return tool(el.dataset.tool);
       if (g === 'profile') {
         snd('select');
         if ((PMCSYS.profiles() || []).length > 1) return PMCSYS.go('login');
