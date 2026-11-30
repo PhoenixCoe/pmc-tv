@@ -101,7 +101,8 @@ const PMCHome = (() => {
   const hn = $('.hd .hn', root), hs = $('.hd .hs', root);
   function paintHd(el) {
     let n, t;
-    if (zone === 'page' && el && el.dataset.name) { n = el.dataset.name; t = el.dataset.sub || ''; }
+    if (page === 'home') { n = 'Home'; t = zone === 'page' && el && el.dataset.name ? el.dataset.name + (el.dataset.sub ? ' · ' + el.dataset.sub : '') : new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); }
+    else if (zone === 'page' && el && el.dataset.name) { n = el.dataset.name; t = el.dataset.sub || ''; }
     else { const who = PMCSYS.current() && PMCSYS.current().name; n = who ? `Hello, ${who}` : 'Home'; t = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); }
     if (hn.textContent !== n) hn.textContent = n; if (hs.textContent !== t) hs.textContent = t;
   }
@@ -157,14 +158,11 @@ const PMCHome = (() => {
       const inputs = B.state.tv ? B.state.sources.filter(s => s.name !== 'TV').map(devOf) : [];
       const inTile = s => `<button class="tile inp${String(s.id) === String(B.state.source) ? ' now' : ''}" data-src="${esc(s.id)}" data-name="${esc(s.name)}" data-sub="${esc(s.label || (s.signal === false ? 'No signal' : 'Switch to this input'))}">
             <span class="face"><span class="lg ic">${I(s.icon || 'device', '34%', 2.2)}</span><span class="in">${esc(s.name)}${s.label ? `<small>${esc(s.label)}</small>` : ''}</span></span></button>`;
-      $('.tiles', root).innerHTML = `<div class="hl">
-        ${inputs.length ? `<div class="sec">Inputs</div><div class="grid ins">${inputs.map(inTile).join('')}</div>` : ''}
-        <div class="sec">Apps</div><div class="grid aps">${rest.map(tile).join('')}<button class="tile add" data-go="apps" data-name="Add apps" data-sub="Choose what is on your home"><span class="face"><span class="lg ic">${I('plus', '30%', 2.4)}</span></span></button></div></div>
-        <div class="hr">${live ? `<div class="sec">Live TV</div>${tile(live)}` : ''}</div>`;
+      const liveT = live ? tile(live).replace('class="tile', 'class="tile live') : '';
+      $('.tiles', root).innerHTML = `<div class="sec">Watch</div><div class="grid strip">${liveT}${inputs.map(inTile).join('')}</div>
+        <div class="sec">Apps</div><div class="grid aps">${rest.map(tile).join('')}<button class="tile add" data-go="apps" data-name="Add apps" data-sub="Choose what is on your home"><span class="face"><span class="lg ic">${I('plus', '30%', 2.4)}</span></span></button></div>`;
       const g = c => byRows($$(`.tiles .${c} .tile`, root));
-      const rows2 = [...g('ins'), ...g('aps')], lv = $('.tiles .hr .tile', root);
-      if (lv && rows2.length) rows2[0].push(lv); else if (lv) rows2.push([lv]);
-      setRows(rows2);
+      setRows([...g('strip'), ...g('aps')]);
     },
     livetv() { buildGuide(); },
     search() { buildKeys(); runSearch(); },

@@ -333,3 +333,28 @@ body.mouse #home .qhot::after{opacity:.7;transform:none}
 #home .tiles .hr .sec{margin-left:calc(.4*var(--v))}
 #home .tiles{grid-template-columns:minmax(0,1fr) calc(24*var(--v));gap:calc(4*var(--v))}
 #home .tiles .grid,#home .tiles .ins{grid-template-columns:repeat(6,1fr);gap:calc(2.2*var(--v)) calc(2*var(--v))}
+#home .tiles{display:flex;flex-direction:column;gap:calc(1.4*var(--v))}
+#home .tiles .grid,#home .tiles .ins{grid-template-columns:repeat(7,1fr);gap:calc(2*var(--v)) calc(1.8*var(--v))}
+#home .tiles .strip .tile.live{grid-column:span 2}
+#home .tiles .strip .tile.live .face{aspect-ratio:auto;height:100%;min-height:0}
+#home .tiles .strip{align-items:stretch}
+#home .tiles .strip .tile{align-self:stretch}
+#home .tiles .strip .tile .face{height:100%}
+#home .tiles .strip .tile:not(.live) .face{aspect-ratio:1}
+#home .p-home::before{content:'';position:absolute;left:calc(-40*var(--v));right:calc(-4*var(--v));top:calc(-20*var(--v));height:calc(60*var(--v));background:radial-gradient(90% 100% at 50% 0%,color-mix(in srgb,var(--acc) 34%,transparent),transparent 72%);pointer-events:none}
+#home .mi.sm .t{display:none}
+#home .mi.sm.f .t,#home .mi.sm:hover .t{display:inline}
+#home .mi.sm{height:calc(4.4*var(--v))}
+#home .tiles{align-items:stretch}
+#home .tiles .grid{width:100%}
+#home .tiles .grid,#home .tiles .ins{grid-template-columns:repeat(6,1fr)}
+#home .tiles .grid,#home .tiles .ins{grid-template-columns:repeat(6,minmax(0,1fr))}
+#home .tiles{max-width:calc(132*var(--v))}
+#home .tiles .strip .tile.live .face{aspect-ratio:auto;height:100%}
+#home .tiles .grid,#home .tiles .ins{grid-template-columns:repeat(8,minmax(0,1fr))}
+#home .tiles .strip{align-items:start}
+#home .tiles .strip .tile,#home .tiles .strip .tile .face{height:auto}
+#home .tiles .strip .tile.live .face{aspect-ratio:2.12/1;height:auto}
+#home .tiles .strip .tile:not(.live) .face{aspect-ratio:1}
+#home .tiles{max-width:calc(136*var(--v))}
+#home .tiles{max-width:none}
