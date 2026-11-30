@@ -33,7 +33,7 @@ const PMCHome = (() => {
     </aside>
     <div class="top"><span class="link"></span><span class="vol"></span><span class="clock"></span></div>
 
-    <section class="page p-home" data-p="home"><div class="hd"><div class="hn"></div><div class="hs"></div></div><div class="tw"><div class="tiles"></div></div></section>
+    <section class="page p-home" data-p="home"><div class="hd"><div class="hn"></div><div class="hs"></div></div><div class="tw"><div class="tiles"></div></div><div class="hint hh"><span><b>OK</b>Open</span><span><b>I</b>Options</span><span><b>Back</b>Menu</span></div></section>
     <section class="page p-livetv" data-p="livetv">
       <h1>Live TV</h1>
       <div class="tabs"></div>
@@ -59,6 +59,7 @@ const PMCHome = (() => {
     <div class="coe-ov"><div class="coe-say"><div class="you"></div><div class="ans"></div></div><canvas class="ripple"></canvas></div>
     <div class="browser"><div class="bbar"><button class="addr"></button><span class="btitle"></span></div><div class="bview"><div class="bpage"></div></div></div>
     <div class="osk"><div class="ofield"></div><div class="okeys"></div></div>
+    <div class="nd"><div class="ndc"><b class="ndt"></b><p class="nds"></p><div class="ndb"></div></div></div>
     <button class="qhot" aria-label="Quick settings"></button><div class="qb"></div>`;
 
   const menu = $$('.menu .mi', root);
@@ -152,11 +153,11 @@ const PMCHome = (() => {
     home() {
       const dock = A.dock().map(A.byId).filter(Boolean);
       const live = dock.filter(a => a.id === 'livetv'), rest = dock.filter(a => a.id !== 'livetv');
-      const inputs = B.state.tv ? B.state.sources.filter(s => s.name !== 'TV') : [];
+      const inputs = B.state.tv ? B.state.sources.filter(s => s.name !== 'TV').map(devOf) : [];
       $('.tiles', root).innerHTML =
         live.map(tile).join('') +
         inputs.map(s => `<button class="tile inp${String(s.id) === String(B.state.source) ? ' now' : ''}" data-src="${esc(s.id)}" data-name="${esc(s.name)}" data-sub="${esc(s.label || (s.signal === false ? 'No signal' : 'Switch to this input'))}">
-            <span class="face"><span class="lg ic">${I('device', '34%', 2.2)}</span><span class="in">${esc(s.name)}${s.label ? `<small>${esc(s.label)}</small>` : ''}</span></span></button>`).join('') +
+            <span class="face"><span class="lg ic">${I(s.icon || 'device', '34%', 2.2)}</span><span class="in">${esc(s.name)}${s.label ? `<small>${esc(s.label)}</small>` : ''}</span></span></button>`).join('') +
         rest.map(tile).join('') +
         `<button class="tile add" data-go="apps" data-name="Add apps" data-sub="Choose what is on your home"><span class="face"><span class="lg ic">${I('plus', '30%', 2.4)}</span></span></button>`;
       setRows(byRows($$('.tiles .tile', root)));
@@ -734,6 +735,75 @@ const PMCHome = (() => {
   B.on('channels', () => { if (page === 'livetv') { infoKey = ''; refresh(); } });
   B.on('apps', () => { if (page === 'home' || page === 'apps') refresh(); });
 
+
+  // ================================================================ something new found: ask to set it up
+  const DEVKEY = 'pmc-tv-devices', SEENKEY = 'pmc-tv-seen';
+  const jget = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+  const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const devOf = s => { const d = jget(DEVKEY, {})[s.id]; return d ? Object.assign({}, s, { name: d.name, icon: d.icon, label: d.name === s.name ? s.label : '' }) : s; };
+  const nd = (() => {
+    const el = $('.nd', root), tEl = $('.ndt', el), sEl = $('.nds', el), bEl = $('.ndb', el);
+    let on = false, btns = [], fi = 0, queue = [], cur = null;
+    const seen = () => jget(SEENKEY, { s: [], a: [] });
+    const mark = (k, v) => { const o = seen(); if (!o[k].includes(v)) o[k].push(v); jset(SEENKEY, o); };
+    function show(title, sub, list) {
+      tEl.textContent = title; sEl.textContent = sub; fi = 0;
+      btns = list; bEl.innerHTML = list.map((b, i) => `<button class="btn${b.main ? ' fill' : ''}" data-i="${i}">${b.icon ? I(b.icon) : ''}<span>${esc(b.t)}</span></button>`).join('');
+      on = true; el.classList.add('on'); paintNd();
+    }
+    const paintNd = () => $$('.btn', bEl).forEach((b, i) => b.classList.toggle('f', i === fi));
+    function hide() { on = false; el.classList.remove('on'); cur = null; setTimeout(next, 400); }
+    function next() {
+      if (on || osk.on || page == null || playing || browser.on || coe.open || !B.state.tv) return;
+      cur = queue.shift(); if (!cur) return;
+      if (cur.k === 's') {
+        const s = cur.item;
+        show('New device found', `${s.name}${s.label ? ' · ' + s.label : ''} has something connected. Set it up?`,
+          [{ t: 'Set up', main: 1, run: () => nameDevice(s) }, { t: 'Not now', run: () => { mark('s', cur.key); hide(); } }]);
+      } else {
+        const a = cur.item;
+        show(a.name + ' is on your TV', 'Add it to your home screen?',
+          [{ t: 'Add', main: 1, run: () => { A.saveDock([...A.dock(), a.id]); mark('a', a.id); hide(); toast(a.name + ' added'); if (page === 'home') refresh(); } }, { t: 'Not now', run: () => { mark('a', a.id); hide(); } }]);
+      }
+    }
+    function nameDevice(s) {
+      on = false; el.classList.remove('on'); const key = cur.key;
+      osk.open({ keys: 'text', at: 'mid', title: 'Name this device', value: s.label || s.name, okLabel: 'Next', max: 24,
+        done: v => iconStep(s, v || s.name, key), cancel: () => { mark('s', key); cur = null; setTimeout(next, 300); } });
+    }
+    function iconStep(s, name, key) {
+      const pick = icon => { const d = jget(DEVKEY, {}); d[s.id] = { name, icon }; jset(DEVKEY, d); mark('s', key); hide(); toast(name + ' is ready'); if (page === 'home') refresh(); };
+      cur = cur || { key };
+      show('What is it?', name, [{ t: 'Games', icon: 'dice', main: 1, run: () => pick('dice') }, { t: 'Streamer', icon: 'video', run: () => pick('video') }, { t: 'Sound', icon: 'headphones', run: () => pick('headphones') }, { t: 'Other', icon: 'device', run: () => pick('device') }]);
+    }
+    function scan() {
+      if (!B.state.tv) return;
+      const sn = seen();
+      (B.state.sources || []).filter(s => s.name !== 'TV' && (s.signal !== false || s.label)).forEach(s => {
+        const key = s.id + ':' + (s.label || 'on');
+        if (!sn.s.includes(key) && !queue.some(q => q.key === key) && !(cur && cur.key === key)) queue.push({ k: 's', key, item: s });
+      });
+      const dock = A.dock();
+      (B.state.apps || []).forEach(t => {
+        const n = String(t.name || '').toLowerCase();
+        const a = A.CATALOGUE.find(c => (c.vidaa || [c.name]).some(v => v.toLowerCase() === n));
+        if (a && !dock.includes(a.id) && !sn.a.includes(a.id) && !queue.some(q => q.k === 'a' && q.item.id === a.id) && !(cur && cur.k === 'a' && cur.item.id === a.id)) queue.push({ k: 'a', item: a });
+      });
+      next();
+    }
+    function key(e, k) {
+      if (k === 'ArrowLeft' || k === 'ArrowUp') { fi = Math.max(0, fi - 1); snd('move'); paintNd(); }
+      else if (k === 'ArrowRight' || k === 'ArrowDown') { fi = Math.min(btns.length - 1, fi + 1); snd('move'); paintNd(); }
+      else if (k === 'Enter') { snd('select'); btns[fi].run(); }
+      else if (BACKS.includes(k)) { snd('back'); const b = btns[btns.length - 1]; if (cur && cur.key) mark('s', cur.key); if (cur && cur.k === 'a') mark('a', cur.item.id); hide(); }
+      return true;
+    }
+    el.addEventListener('click', e => { const b = e.target.closest('.btn'); if (b) { fi = +b.dataset.i; paintNd(); snd('select'); btns[fi].run(); } });
+    return { scan, key, get on() { return on; } };
+  })();
+  B.on('sources', () => setTimeout(nd.scan, 800));
+  B.on('apps', () => setTimeout(nd.scan, 800));
+
   // ================================================================ OK
   function activate() {
     if (zone === 'menu') {
@@ -763,6 +833,8 @@ const PMCHome = (() => {
   // ================================================================ keys (system.js passes them here while home is showing)
   const QUICK = ['Info', 'ContextMenu', 'Menu', 'ColorF3Blue', 'F10'];
   function key(e, k, num) {
+    if (nd.on) return nd.key(e, k);
+    if (osk.on) return osk.key(e, k);
     if (qb.on) return qb.key(e, k);
     if (QUICK.includes(k) || ((k === 'i' || k === 'I') && !osk.on && !coe.open && page !== 'search') || (k === 'ColorF2Yellow' && page !== 'livetv')) return qb.open();
     if (page === 'livetv' && zone === 'page' && !osk.on && ['ColorF2Yellow', 'Yellow', 'y', 'Y'].includes(k)) { const el = current(); if (el && el.dataset.n) toggleFav(el.dataset.n); return; }
@@ -873,6 +945,7 @@ const PMCHome = (() => {
 
   // ================================================================ coming and going
   function enter() {
+    setTimeout(() => nd.scan(), 1500);
     root.classList.remove('leaving');
     const p = PMCSYS.current();
     if (p) { PMCSYS.paint($('.menu .pfp', root), p); $('.menu .who', root).textContent = p.name; }

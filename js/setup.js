@@ -7,7 +7,7 @@ const PMCSetup = (() => {
   const acts = el.querySelector('.foot .acts'), noteEl = el.querySelector('.foot .note');
   const ALL_STEPS = [['hello', 'Welcome'], ['link', 'Your TV'], ['profile', 'You'], ['apps', 'Apps'], ['done', 'Done']];
   let STEPS = ALL_STEPS.slice();
-  const COLOURS = ['#337957', '#B49A57', '#B4503F', '#E58B7A', '#4E9A6E', '#5B7DB1', '#8A6BB1'];
+  const COLOURS = ['#2FA36B', '#3E7BFA', '#9B5DE5', '#E85AA3', '#FF7A45', '#F2B600', '#12B5CB', '#E5484D'];
   const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="square"><path d="M5 12l5 5 9-10"/></svg>';
   const APPS = PMCApps.CATALOGUE, START_APPS = ['youtube', 'netflix', 'iplayer', 'itvx', 'channel4', 'disney', 'prime', 'spotify'];
 

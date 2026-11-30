@@ -42,21 +42,21 @@
 #login .pwr.press{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--acc);filter:brightness(.82);transition-duration:.04s}
 
 /* PIN */
-#login .pinov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.74);opacity:0;visibility:hidden;transition:opacity .22s var(--x),visibility 0s .22s}
+#login .pinov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.93);opacity:0;visibility:hidden;transition:opacity .22s var(--x),visibility 0s .22s}
 #login .pinov.on{opacity:1;visibility:visible;transition:opacity .22s var(--x),visibility 0s}
-#login .pincard{display:flex;flex-direction:column;align-items:center;gap:calc(2.6*var(--v));padding:calc(4*var(--v)) calc(5.6*var(--v)) calc(4.6*var(--v));background:#000;border:3px solid #2e2e2e;border-top:9px solid var(--c,#337957);box-shadow:14px 14px 0 #000;
+#login .pincard{display:flex;flex-direction:column;align-items:center;gap:calc(2.2*var(--v));padding:calc(4.4*var(--v)) calc(7*var(--v)) calc(5*var(--v));min-width:calc(52*var(--v));background:#000;border:3px solid #2e2e2e;border-top:9px solid var(--c,#337957);box-shadow:14px 14px 0 #000;
   transform:translateY(calc(2*var(--v)));transition:transform .4s var(--x)}
 #login .pinov.on .pincard{transform:none}
 #login .pinwho{display:flex;align-items:center;gap:calc(2*var(--v))}
 #login .pinwho .pfp{width:calc(8.4*var(--v));height:calc(8.4*var(--v));font-size:calc(4.8*var(--v));border:3px solid #000}
 #login .pinwho b{font-family:var(--d);font-weight:400;text-transform:uppercase;font-size:calc(4.6*var(--v));line-height:.9;padding-top:calc(.4*var(--v))}
 #login .boxes{display:flex;gap:calc(1.8*var(--v))}
-#login .boxes i{width:calc(6.4*var(--v));height:calc(6.4*var(--v));border:3px solid #5a5a5a;transition:background .12s,border-color .12s}
+#login .boxes i{width:calc(7.2*var(--v));height:calc(7.2*var(--v));border:3px solid #5a5a5a;transition:background .12s,border-color .12s}
 #login .boxes i.on{background:#FAFAF7;border-color:#FAFAF7}
 #login .boxes.bad{animation:shake .36s steps(5)}
-#login .pinmsg{min-height:calc(2.8*var(--v));font-family:var(--ti);font-style:italic;font-size:calc(2.3*var(--v));color:#E58B7A}
-#login .pad{display:grid;grid-template-columns:repeat(3,calc(9*var(--v)));gap:calc(1.4*var(--v))}
-#login .pad button{height:calc(8*var(--v));display:grid;place-items:center;background:#1f1f1f;border:3px solid #2e2e2e;box-shadow:4px 4px 0 #000;font-family:var(--d);font-size:calc(3.8*var(--v));line-height:1;padding-top:calc(.3*var(--v));
+#login .pinmsg{min-height:calc(2.6*var(--v));margin:calc(-.6*var(--v)) 0;font-family:var(--ti);font-style:italic;font-size:calc(2.3*var(--v));color:#E58B7A}
+#login .pad{display:grid;grid-template-columns:repeat(3,calc(11*var(--v)));gap:calc(1.6*var(--v))}
+#login .pad button{height:calc(9.4*var(--v));display:grid;place-items:center;background:#1f1f1f;border:3px solid #2e2e2e;box-shadow:4px 4px 0 #000;font-family:var(--d);font-size:calc(3.8*var(--v));line-height:1;padding-top:calc(.3*var(--v));
   transition:transform .12s var(--x),box-shadow .12s var(--x),background .12s,color .12s}
 #login .pad button.f{background:#FAFAF7;color:#171717;border-color:#FAFAF7;transform:translate(-4px,-4px);box-shadow:8px 8px 0 var(--c,#337957)}
 #login .pad button.press{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--c,#337957);transition-duration:.04s}

@@ -310,3 +310,12 @@ body.mouse #home .qhot::after{opacity:.7;transform:none}
 #home .osk[data-kb="ip"]{width:calc(50*var(--v))}
 #home .osk .okeys{width:100%}
 #home .p-apps .edit{left:calc(24*var(--v));right:auto;top:calc(var(--sy) + calc(.6*var(--v)))}
+#home .tile .lg.mk svg{width:62%;height:auto;max-height:62%;display:block}
+#home .nd{position:absolute;inset:0;z-index:12;display:grid;place-items:center;background:rgba(0,0,0,.82);opacity:0;visibility:hidden;transition:opacity .2s var(--x),visibility 0s .2s}
+#home .nd.on{opacity:1;visibility:visible;transition:opacity .2s var(--x),visibility 0s}
+#home .ndc{display:flex;flex-direction:column;align-items:center;gap:calc(2.2*var(--v));padding:calc(4.4*var(--v)) calc(6*var(--v));min-width:calc(60*var(--v));max-width:calc(86*var(--v));background:#000;border:3px solid #2e2e2e;border-top:9px solid var(--acc);box-shadow:14px 14px 0 #000;text-align:center}
+#home .ndt{font-family:var(--d);font-weight:400;text-transform:uppercase;font-size:calc(5*var(--v));line-height:.95}
+#home .nds{font-family:var(--t);font-size:calc(2.6*var(--v));color:#cfcfcf;line-height:1.3;margin:0}
+#home .ndb{display:flex;gap:calc(2*var(--v));margin-top:calc(1.2*var(--v))}
+#home .ndb .btn{font-size:calc(3*var(--v));padding:calc(1.6*var(--v)) calc(3*var(--v)) calc(1.3*var(--v))}
+#home .p-home .hint.hh{left:auto;right:0;bottom:calc(var(--sy) + calc(.4*var(--v)))}
