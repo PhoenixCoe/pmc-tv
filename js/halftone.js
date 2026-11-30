@@ -6,7 +6,7 @@ const HT = (() => {
   const VS = `#version 300 es
   precision highp float;
   layout(location = 0) in vec4 aDot;          // x, y (css px, unzoomed), near the logo, soft logo mask
-  uniform vec2 uRes; uniform float uS, uBand, uRin, uRout, uAmpIn, uAmpOut, uOut, uStarted, uZoom, uLogo, uTime, uAmbient, uLayer, uPx;
+  uniform vec2 uRes; uniform float uS, uBand, uRin, uRlogo, uRout, uAmpIn, uAmpOut, uOut, uStarted, uZoom, uLogo, uTime, uAmbient, uLayer, uPx;
   uniform vec3 uTint;
   out vec2 vLocal; out float vR; out vec3 vCol; out vec2 vUV; out float vA;
   const vec3 GREEN = vec3(.200,.475,.341), GOLD = vec3(.706,.604,.341), WHITE = vec3(.980,.980,.969);
@@ -23,7 +23,7 @@ const HT = (() => {
       col = mix(GREEN, GOLD, sm((k + .1) / .9) * mn);
     } else if (uLayer < 1.5) {                 // the logo, built from dots
       float L = 0.;
-      if (uStarted > .5) { L = sm((uRin - d) / (uBand * 2.6)); if (uOut > .5) L *= 1. - sm((uRout - d) / (uBand * 2.2)); }
+      if (uStarted > .5) { L = sm((uRlogo - d) / (uBand * 2.6)); if (uOut > .5) L *= 1. - sm((uRout - d) / (uBand * 2.2)); }
       r = L * uS * .82; a = uLogo;
     } else {                                   // rest / picker waves (60in scale grid)
       float S2 = uS * .82;
@@ -134,7 +134,7 @@ const HT = (() => {
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     gl.useProgram(prog);
-    for (const n of ['uRes','uS','uBand','uRin','uRout','uAmpIn','uAmpOut','uOut','uStarted','uZoom','uLogo','uTime','uAmbient','uLayer','uPx','uTint','uCrisp'])
+    for (const n of ['uRes','uS','uBand','uRin','uRlogo','uRout','uAmpIn','uAmpOut','uOut','uStarted','uZoom','uLogo','uTime','uAmbient','uLayer','uPx','uTint','uCrisp'])
       U[n] = gl.getUniformLocation(prog, n);
     gl.uniform1i(U.uCrisp, 0);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);   // dots are premultiplied
@@ -163,7 +163,7 @@ const HT = (() => {
     if (!window.__pmcStill) watch();
     gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(U.uRes, W, H); gl.uniform1f(U.uS, G.S); gl.uniform1f(U.uBand, G.band); gl.uniform1f(U.uPx, 1 / scale);
-    gl.uniform1f(U.uRin, p.rIn || 0); gl.uniform1f(U.uRout, p.rOut || 0);
+    gl.uniform1f(U.uRin, p.rIn || 0); gl.uniform1f(U.uRlogo, p.rLogo ?? (p.rIn || 0)); gl.uniform1f(U.uRout, p.rOut || 0);
     gl.uniform1f(U.uAmpIn, p.ampIn || 0); gl.uniform1f(U.uAmpOut, p.ampOut || 0);
     gl.uniform1f(U.uOut, p.out ? 1 : 0); gl.uniform1f(U.uStarted, p.started ? 1 : 0);
     gl.uniform1f(U.uZoom, p.zoom || 1); gl.uniform1f(U.uLogo, p.logo ?? 1);

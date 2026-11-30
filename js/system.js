@@ -52,77 +52,95 @@
     el.style.setProperty('--shd', shade(p.colour, -.62));        // resting shadow: a dark shade of the picture's colour
   }
 
-  // ---- profile picker ---------------------------------------------------------------------
-  const list = $('.list', login), stage = $('.stage', login);
-  const boxes = [...login.querySelectorAll('.boxes i')], boxRow = $('.boxes', login), pad = $('.pad', login), side = $('.side', login);
-  const LOCK = '<svg class="lock" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10V7a5 5 0 0 1 10 0v3h2v11H5V10zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>';
+  // ---- profile picker: everyone in one row; a PIN card opens over it ----------------------
+  const people = $('.people', login), pwrBtn = $('.pwr', login), pinOv = $('.pinov', login), pinCard = $('.pincard', login);
+  const boxes = [...login.querySelectorAll('.boxes i')], boxRow = $('.boxes', login), pad = $('.pad', login), pinMsg = $('.pinmsg', login);
+  const LOCK = '<span class="lock"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 10V7a5 5 0 0 1 10 0v3h2v11H5V10zm2 0h6V7a3 3 0 0 0-6 0z"/></svg></span>';
+  const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M12 4v16M4 12h16"/></svg>';
   const KEYS = ['1','2','3','4','5','6','7','8','9','','0','del'];
   KEYS.forEach(k => { const b = document.createElement('button');
     if (!k) b.className = 'gap'; else if (k === 'del') { b.dataset.k = k; b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M9 5h12v14H9l-6-7z"/><path d="M12 9l6 6M18 9l-6 6"/></svg>'; }
     else { b.dataset.k = k; b.textContent = k; }
     pad.appendChild(b); });
   const padKeys = [...pad.querySelectorAll('button')];
-  let pf = 0, mode = 'list', padF = 0, digits = '', busy = false;
-
-  const pwrRow = $('.pwr', login);
-  pwrRow.addEventListener('mouseenter', () => { if (mode === 'list') focusRow(profiles.length); });
-  pwrRow.addEventListener('click', () => { focusRow(profiles.length); pick(); });
-  const rowsAll = () => [...list.children, pwrRow];
+  let pf = 0, mode = 'list', padF = 0, digits = '', busy = false, onPower = false;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const tiles = () => [...people.children];
   function buildList() {
-    list.innerHTML = '';
+    people.innerHTML = '';
     profiles.forEach((p, i) => {
-      const b = document.createElement('button'); b.className = 'row';
-      b.innerHTML = `<span class="pfp"></span><b>${p.name}</b>${p.hasPin ? LOCK : ''}`;
-      b.style.setProperty('--c', p.colour);
-      paint(b.firstElementChild, p);
+      const b = document.createElement('button'); b.className = 'pp'; b.style.setProperty('--c', p.colour);
+      b.innerHTML = `<span class="pic pfp"></span><span class="nm">${esc(p.name)}</span>`;
+      paint(b.firstElementChild, p); if (p.hasPin) b.firstElementChild.insertAdjacentHTML('beforeend', LOCK);
       b.addEventListener('mouseenter', () => { if (mode === 'list') focusRow(i); });
       b.addEventListener('click', () => { focusRow(i); pick(); });
-      list.appendChild(b);
+      people.appendChild(b);
     });
+    const add = document.createElement('button'); add.className = 'pp add';
+    add.innerHTML = `<span class="pic">${PLUS}</span><span class="nm">Add</span>`;
+    add.addEventListener('mouseenter', () => { if (mode === 'list') focusRow(profiles.length); });
+    add.addEventListener('click', () => { focusRow(profiles.length); pick(); });
+    if (profiles.length) people.appendChild(add);
+    people.classList.toggle('many', profiles.length > 4);
     if (!profiles.length) return;                               // brand-new TV: nobody to list yet, setup comes first
     const last = profiles.findIndex(p => p.id === lastId);
-    focusRow(last < 0 ? 0 : last, true);
+    onPower = false; focusRow(last < 0 ? 0 : last, true);
+  }
+  pwrBtn.addEventListener('mouseenter', () => { if (mode === 'list' && !onPower) { onPower = true; PMCSound.play('move'); paintFocus(); } });
+  pwrBtn.addEventListener('click', () => { onPower = true; paintFocus(); pick(); });
+  function paintFocus() {
+    tiles().forEach((t, k) => t.classList.toggle('f', !onPower && k === pf));
+    pwrBtn.classList.toggle('f', onPower);
   }
   function focusRow(i, instant) {
-    const rows = rowsAll(), to = clamp(i, 0, rows.length - 1);
-    if (!instant && to === pf && rows[pf].classList.contains('f')) return;    // at the end of the list: stay put, no jump
+    const to = clamp(i, 0, tiles().length - 1);
+    if (!instant && to === pf && !onPower && tiles()[pf]?.classList.contains('f')) return;    // at the end of the row: stay put
     if (!instant) PMCSound.play('move');
-    pf = to;
-    rows.forEach((r, k) => r.classList.toggle('f', k === pf));
+    pf = to; onPower = false; paintFocus();
     if (profiles[pf]) {
       tintTo = toLab(rgb(profiles[pf].colour));                        // the waves behind take on the chosen person's colour
       if (instant) tintNow = tintTo.slice();
     }
     clearPin();
   }
-  const pinCard = $('.pin', login);
-  function setMode(m) { if (m === 'pad') pinCard.style.setProperty('--c', profiles[pf].colour); mode = m; stage.classList.toggle('typing', m === 'pad'); side.classList.toggle('dim', m === 'pad');
-    padKeys.forEach((b, k) => b.classList.toggle('f', m === 'pad' && k === padF)); }
-  function clearPin() { digits = ''; boxes.forEach(b => b.classList.remove('on')); }
-  function press(el) { el.classList.add('press'); setTimeout(() => el.classList.remove('press'), 140); }
+  function setMode(m) {
+    if (m === 'pad' && profiles[pf]) pinCard.style.setProperty('--c', profiles[pf].colour);
+    mode = m; pinOv.classList.toggle('on', m === 'pad'); login.classList.toggle('pinning', m === 'pad');
+    padKeys.forEach((b, k) => b.classList.toggle('f', m === 'pad' && k === padF));
+  }
+  function clearPin() { digits = ''; boxes.forEach(b => b.classList.remove('on')); pinMsg.textContent = ''; }
+  function press(el) { if (!el) return; el.classList.add('press'); setTimeout(() => el.classList.remove('press'), 140); }
   function pick() {
-    if (pf === profiles.length) { press(pwrRow); return openPower(); }
-    const p = profiles[pf]; press(list.children[pf]);
-    if (p.hasPin) { PMCSound.play('select'); padF = 0; setMode('pad'); return; }
+    if (onPower) { press(pwrBtn); return openPower(); }
+    if (pf === profiles.length) { press(tiles()[pf]); PMCSound.play('select'); return setTimeout(() => window.PMCSYS.addPerson(), 160); }
+    const p = profiles[pf]; press(tiles()[pf]);
+    if (p.hasPin) {
+      PMCSound.play('select'); padF = 0; clearPin();
+      $('.pinwho .pfp', login).replaceWith(Object.assign(document.createElement('span'), { className: 'pfp' }));
+      paint($('.pinwho .pfp', login), p); $('.pinwho b', login).textContent = p.name;
+      return setMode('pad');
+    }
     enter(p);
   }
   async function typeKey(k) {
     if (busy) return;
-    if (k === 'del') { if (!digits) { PMCSound.play('back'); return setMode('list'); } digits = digits.slice(0, -1); boxes[digits.length].classList.remove('on'); return; }
+    if (k === 'del') { if (!digits) { PMCSound.play('back'); clearPin(); return setMode('list'); } digits = digits.slice(0, -1); boxes[digits.length].classList.remove('on'); return; }
     if (digits.length >= 4) return;
-    PMCSound.play('digit'); boxes[digits.length].classList.add('on'); digits += k;
+    PMCSound.play('digit'); pinMsg.textContent = ''; boxes[digits.length].classList.add('on'); digits += k;
     if (digits.length === 4) {
       busy = true;
-      const ok = await checkPin(profiles[pf], digits);
-      if (ok) { busy = false; return enter(profiles[pf]); }
+      const r = await api('/profiles/unlock', { id: profiles[pf].id, pin: digits });
+      if (r && r.ok) { busy = false; setMode('list'); return enter(profiles[pf]); }
       PMCSound.play('wrong'); boxRow.classList.remove('bad'); void boxRow.offsetWidth; boxRow.classList.add('bad');
-      setTimeout(() => { clearPin(); busy = false; }, 420);
+      pinMsg.textContent = r && r.wait ? `Too many tries. Wait ${r.wait} seconds.` : 'That PIN isn’t right.';
+      setTimeout(() => { clearPin(); if (r && r.wait) pinMsg.textContent = `Too many tries. Wait ${r.wait} seconds.`; busy = false; }, 520);
     }
   }
   function enter(p) { remember(p); setTimeout(() => go('signin'), 150); }
   padKeys.forEach((b, k) => { if (!b.dataset.k) return;
     b.addEventListener('mouseenter', () => { if (mode === 'pad' && padF !== k) { padF = k; PMCSound.play('move'); setMode('pad'); } });
     b.addEventListener('click', () => { padF = k; setMode('pad'); press(b); typeKey(b.dataset.k); }); });
+  pinOv.addEventListener('click', e => { if (e.target === pinOv) { PMCSound.play('back'); clearPin(); setMode('list'); } });
   function movePad(dx, dy) {
     let c = padF % 3, r = Math.floor(padF / 3);
     const nc = c + dx, nr = r + dy;
@@ -131,14 +149,35 @@
   }
 
   // ---- timelines --------------------------------------------------------------------------
-  const B = { inStart: .4, inEnd: 2.5, hold: 3.45, outEnd: 4.95, end: 5.3 };
-  function bootParams(t) {
-    const pIn = (t - B.inStart) / (B.inEnd - B.inStart), pOut = (t - B.hold) / (B.outEnd - B.hold);
+  // a full start (power at the wall, or a restart): the mark and a ripple, then ripples only while the system loads (the mark answers
+  // each one and never leaves), and only once everything is ready does the last ring let go.
+  const B = { inStart: .4, pulse: 2.2, minHold: 3.6, outLen: 1.6, tail: .3, maxWait: 25 };
+  let bootReady = null, bootK = -1, bootOutAt = null;
+  const bootLoaded = t => document.readyState === 'complete' && (!ON_PI || HardwareBridge.online || t > 9) && t >= B.minHold;
+  function bootTimeline(t) {
+    if (bootReady === null && (bootLoaded(t) || t > B.maxWait)) bootReady = t;
+    if (bootReady !== null && bootOutAt === null) {                          // let the ring in flight finish, then go
+      bootOutAt = B.inStart + Math.ceil((bootReady - B.inStart) / B.pulse) * B.pulse; scene.len = bootOutAt + B.outLen + B.tail;
+    }
+    const since = Math.max(0, t - B.inStart), k = Math.floor(since / B.pulse), out = bootOutAt !== null && t >= bootOutAt;
+    const pIn = out ? 1 : (since - k * B.pulse) / B.pulse, pOut = out ? (t - bootOutAt) / B.outLen : 0;
+    if (out && bootK !== -2) { bootK = -2; PMCSound.play('bootend'); }
+    const up = 1;   // the mark never changes size
     return {
-      started: t >= B.inStart, out: t >= B.hold,
+      started: t >= B.inStart, out, rIn: outCubic(pIn) * G.reach, rLogo: k === 0 && !out ? outCubic(pIn) * G.reach : G.reach * 3, rOut: sm(pOut) * G.reach,
+      ampIn: sm(pIn / .12) * (1 - sm((pIn - .6) / .4)) * (k === 0 ? 1 : .8), ampOut: sm(pOut / .15) * (1 - sm((pOut - .65) / .35)),
+      zoom: up,
+    };
+  }
+  // a quick turn-on from standby: one ring
+  const Q = { inStart: .12, pulse: 1.05, hold: 1.55, outEnd: 2.45, end: 2.7 };
+  function bootParams(t, T = Q) {
+    const pIn = (t - T.inStart) / T.pulse, pOut = (t - T.hold) / (T.outEnd - T.hold);
+    return {
+      started: t >= T.inStart, out: t >= T.hold,
       rIn: outCubic(pIn) * G.reach, rOut: sm(pOut) * G.reach,
       ampIn: sm(pIn / .12) * (1 - sm((pIn - .6) / .4)), ampOut: sm(pOut / .15) * (1 - sm((pOut - .65) / .35)),
-      zoom: 1.06 - .06 * outExpo((t - B.inStart) / 2.6) - .03 * sm((t - B.hold) / (B.end - B.hold)),
+      zoom: 1,
     };
   }
   const D = { logoIn: .5, out: 1.5, outEnd: 3.0, end: 3.4 };
@@ -195,9 +234,12 @@
   let restClock = 0, wakeFrom = 1, wakeTo = 'home', homeIn = 0, standbyTimer = null;
   const fadeOutAll = (t, d = .45) => { const v = 1 - sm(t / d); show(home, Math.min(+home.style.opacity || 0, v)); show(login, Math.min(+login.style.opacity || 0, v)); };
   const SCENES = {
-    boot:     { len: B.end, next: afterStart, enter() { PMCSound.play('boot', B.inStart); },
+    boot:     { next: afterStart, enter() { bootReady = null; bootK = -1; bootOutAt = null; this.len = 0; PMCSound.play('boot', B.inStart); },
+                draw(t) { lastAmb = 0; show(home, 0); show(login, 0); show(saver, 0); HT.draw(bootTimeline(t)); } },
+    // the TV waking from standby: the same mark and one ring
+    turnon:   { len: Q.end, next: afterStart, enter() { PMCSound.play('wake'); },
                 draw(t) { lastAmb = 0; show(home, 0); show(login, 0); show(saver, 0); HT.draw(bootParams(t)); } },
-    login:    { enter() { setMode('list'); clearPin(); },
+    login:    { enter() { setMode('list'); clearPin(); onPower = false; if (profiles.length) focusRow(pf, true); },
                 draw(t) { show(home, 0); show(saver, 0); show(login, wavesUp ? 1 : sm(t / .6));
                           waves(LOGIN_WAVES * (wavesUp ? 1 : sm((t - .2) / 1.4))); },
                 leave() { wavesUp = false; } },
@@ -293,10 +335,10 @@
   addEventListener('keydown', e => {
     const num = /^Numpad[0-9]$/.test(e.code) ? e.code.slice(-1) : (/^[0-9]$/.test(e.key) ? e.key : null);   // top row or number pad
     const k = num ?? (e.code === 'NumpadEnter' ? 'Enter' : e.key);
-    if (['boot', 'shutdown', 'restart', 'wake', 'signin', 'setupDone'].includes(name)) return e.preventDefault();   // no skipping
+    if (['boot', 'turnon', 'shutdown', 'restart', 'wake', 'signin', 'setupDone'].includes(name)) return e.preventDefault();   // no skipping
     if (name === 'setup') {
       e.preventDefault();
-      if (PMCSetup.adding && BACK.includes(k) && !document.querySelector('#setup .su-kb, #setup .su-pin')) return go('setupDone');
+      if (PMCSetup.adding && BACK.includes(k) && !document.querySelector('#setup .pk, #setup .su-pin')) return go('setupDone');
       return PMCSetup.key(e, num);
     }
     if (name === 'rest') return go('wake');
@@ -313,13 +355,19 @@
       e.preventDefault();
       if (POWER_KEYS.includes(k) && k !== 'p' && k !== 'P') return openPower();
       if (mode === 'list') {
-        if (k === 'ArrowDown') focusRow(pf + 1); else if (k === 'ArrowUp') focusRow(pf - 1);
-        else if (k === 'Enter' || k === ' ' || k === 'ArrowRight') pick();
+        if (onPower) {
+          if (k === 'ArrowUp') { onPower = false; PMCSound.play('move'); paintFocus(); }
+          else if (k === 'Enter' || k === ' ') pick();
+          return;
+        }
+        if (k === 'ArrowRight') focusRow(pf + 1); else if (k === 'ArrowLeft') focusRow(pf - 1);
+        else if (k === 'ArrowDown') { onPower = true; PMCSound.play('move'); paintFocus(); }
+        else if (k === 'Enter' || k === ' ') pick();
         else if (num && +num >= 1 && +num <= profiles.length) focusRow(+num - 1);       // 1, 2, 3... jump to that person
         else if (k === 'p' || k === 'P') openPower();
       } else {
         if (/^[0-9]$/.test(k)) typeKey(k);
-        else if (k === 'ArrowRight') movePad(1, 0); else if (k === 'ArrowLeft') { if (padF % 3 === 0) setMode('list'); else movePad(-1, 0); }
+        else if (k === 'ArrowRight') movePad(1, 0); else if (k === 'ArrowLeft') movePad(-1, 0);
         else if (k === 'ArrowDown') movePad(0, 1); else if (k === 'ArrowUp') movePad(0, -1);
         else if (k === 'Enter' || k === ' ') { press(padKeys[padF]); typeKey(KEYS[padF]); }
         else if (k === 'Backspace') typeKey('del');
@@ -344,11 +392,13 @@
     keepAwake();
     if (expectBoot || name === 'off' || (HardwareBridge.state.power === 'standby')) {
       expectBoot = false; HardwareBridge.state.power = 'on';
-      return PMCSound.prime().then(lat => go('boot', lat));     // the turn-on animation
+      return PMCSound.prime().then(lat => go('turnon', lat));   // the quick turn-on animation
     }
     if (name === 'rest') return;
     if (name === 'home') { document.getElementById('home').classList.remove('leaving'); PMCHome.enter(); HardwareBridge.ready('home'); }
   });
+  HardwareBridge.on('type', m => { if (name === 'setup') PMCSetup.phoneText(m.value, m.submit); else if (name === 'home') PMCHome.phoneText(m.value, m.submit); });
+  HardwareBridge.on('nav', m => { if (name === 'home') PMCHome.navTo(m.to); else if (name === 'rest') go('wake'); });
   HardwareBridge.on('power', s => { if (s.power === 'standby' && name !== 'off') { expectBoot = true; } });
 
   // keep-alive: VIDAA dims or suspends a page that looks idle, which would stop the screensaver
@@ -365,12 +415,17 @@
   }
   addEventListener('pointerdown', keepAwake, { once: true }); addEventListener('keydown', keepAwake, { once: true });
   addEventListener('pointerdown', () => { idleAt = Date.now(); if (name === 'rest') go('wake'); });
+  // a mouse or a pointer remote shows its pointer while it moves, and hides it again after a few seconds
+  let mouseT = null;
+  addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; document.body.classList.add('mouse'); idleAt = Date.now(); clearTimeout(mouseT); mouseT = setTimeout(() => document.body.classList.remove('mouse'), 3500); });
+  addEventListener('keydown', () => document.body.classList.remove('mouse'), true);
 
   // ---- what setup needs from the system ---------------------------------------------------
   window.PMCSYS = {
     api, ON_PI, go, shade, paint, current: () => current, profiles: () => profiles,
     tint(hex) { tintTo = toLab(rgb(hex)); document.documentElement.style.setProperty('--ec', hex); },
     addPerson() { addingPerson = true; go('setup'); },
+    rest() { restAsked = true; go('rest'); },
     setPower(p) { IDLE_MS = (p.saver || 0) * 60000; OFF_MS = (p.off || 0) * 60000; },
     async added(profileId) { await loadProfiles(); signFrom = lastAmb; go('setupDone'); setTimeout(() => PMCHome.toast('Added. Switch to them from your picture.'), 900); },
     async finish(profileId) {
@@ -383,11 +438,12 @@
   // ---- for previews -----------------------------------------------------------------------
   window.PMC = {
     render(n, t, extra = {}) { frozen = true; name = n; scene = SCENES[n]; document.body.dataset.scene = n; window.__pmcStill = true; previewT = 40 + (extra.base || 0) + t; if (extra.wavesUp) wavesUp = true;
+      if (extra.readyAt != null) { bootReady = extra.readyAt; bootOutAt = null; }
       if (extra.restClock != null) restClock = extra.restClock; if (n === 'wake') { wakeFrom = sm((restClock - .3) / 1.6); wakeTo = needsPicker() ? 'login' : 'home'; }
       scene.draw(t); },
     home: (pg, fn) => { homeIn = 1; current = current || profiles[0]; PMCHome.enter(); if (pg) PMCHome.show(pg); if (fn) fn(); },
-    openPower, setFocus, smooth: v => { smoothPreview = v; }, focusRow: i => focusRow(i, true), pad: (f, d) => { padF = f; setMode('pad'); for (const c of d) typeKey(c); },
-    lengths: { boot: B.end, shutdown: D.end },
+    openPower, setFocus, smooth: v => { smoothPreview = v; }, focusRow: i => focusRow(i, true), pad: (f, d) => { padF = f; pick(); for (const c of d) typeKey(c); },
+    lengths: { turnon: Q.end, shutdown: D.end },
   };
 
   // ---- start ------------------------------------------------------------------------------

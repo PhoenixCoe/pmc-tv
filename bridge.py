@@ -604,6 +604,13 @@ class Bridge:
             if re.fullmatch(r'KEY_[A-Z0-9_]+', k):
                 tv.key(k)
             return None
+        if t == 'type':                                     # text typed on the phone remote: PMC TV puts it in whatever is open
+            self.broadcast({'t': 'type', 'value': str(m.get('value', ''))[:200], 'submit': bool(m.get('submit'))})
+            return None
+        if t == 'nav':                                      # the remote's Home button: PMC TV's own home, never VIDAA's
+            if m.get('to') in ('home', 'livetv', 'search', 'apps', 'coe', 'settings'):
+                self.broadcast({'t': 'nav', 'to': m['to']})
+            return None
         if t == 'power':
             log('standby')
             tv.key('KEY_POWER')

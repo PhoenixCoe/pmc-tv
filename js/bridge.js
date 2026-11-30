@@ -86,6 +86,8 @@ const HardwareBridge = (() => {
       case 'apps': if (Array.isArray(m.list)) { state.apps = m.list; emit('apps', state); } break;
       case 'power': state.power = m.value; emit('power', state); break;
       case 'tv': state.tv = !!m.value; emit('status', state); break;
+      case 'type': emit('type', m); break;          // text typed on the phone remote
+      case 'nav': emit('nav', m); break;            // the phone remote's Home, Search and Coe buttons
       case 'error': console.warn('bridge:', m.msg); break;
     }
   }

@@ -33,11 +33,13 @@ const PMCHome = (() => {
     </aside>
     <div class="top"><span class="link"></span><span class="vol"></span><span class="clock"></span></div>
 
-    <section class="page p-home" data-p="home"><div class="tw"><div class="tiles"></div></div></section>
+    <section class="page p-home" data-p="home"><div class="hd"><div class="hn"></div><div class="hs"></div></div><div class="tw"><div class="tiles"></div></div></section>
     <section class="page p-livetv" data-p="livetv">
       <h1>Live TV</h1>
+      <div class="tabs"></div>
       <div class="guide"><div class="chs"><div class="list"></div></div><div class="info"></div></div>
       <div class="empty"></div>
+      <div class="hint"></div>
     </section>
     <section class="page p-search" data-p="search">
       <h1>Search</h1>
@@ -56,7 +58,8 @@ const PMCHome = (() => {
     <div class="player"><video playsinline></video><div class="tag"></div></div>
     <div class="coe-ov"><div class="coe-say"><div class="you"></div><div class="ans"></div></div><canvas class="ripple"></canvas></div>
     <div class="browser"><div class="bbar"><button class="addr"></button><span class="btitle"></span></div><div class="bview"><div class="bpage"></div></div></div>
-    <div class="osk"><div class="ofield"></div><div class="okeys"></div></div>`;
+    <div class="osk"><div class="ofield"></div><div class="okeys"></div></div>
+    <button class="qhot" aria-label="Quick settings"></button><div class="qb"></div>`;
 
   const menu = $$('.menu .mi', root);
   let page = null, zone = 'menu', menuF = 1, rows = [], row = 0, col = 0, memory = {};
@@ -84,12 +87,21 @@ const PMCHome = (() => {
   function setRows(r) { rows = r.filter(x => x && x.length); row = Math.max(0, Math.min(row, rows.length - 1)); col = Math.max(0, Math.min(col, (rows[row] || []).length - 1)); }
   const current = () => zone === 'menu' ? menu[menuF] : rows[row]?.[col];
   function paint() {
-    $$('.f', root).forEach(e => { if (!e.closest('.osk') && !e.closest('.browser')) e.classList.remove('f'); });
+    $$('.f', root).forEach(e => { if (!e.closest('.osk') && !e.closest('.browser') && !e.closest('.qb')) e.classList.remove('f'); });
     menu.forEach(m => m.classList.toggle('on', m.dataset.go === page));
     root.classList.toggle('inmenu', zone === 'menu');
     const el = current(); if (el) el.classList.add('f');
     if (zone === 'page') follow(el);
     if (page === 'livetv') guideInfo();
+    if (page === 'home') paintHd(el);
+  }
+  // the heading over the tiles says what you are on, like Roku and Google TV do
+  const hn = $('.hd .hn', root), hs = $('.hd .hs', root);
+  function paintHd(el) {
+    let n, t;
+    if (zone === 'page' && el && el.dataset.name) { n = el.dataset.name; t = el.dataset.sub || ''; }
+    else { const who = PMCSYS.current() && PMCSYS.current().name; n = who ? `Hello, ${who}` : 'Home'; t = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); }
+    if (hn.textContent !== n) hn.textContent = n; if (hs.textContent !== t) hs.textContent = t;
   }
   const rectX = e => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; };
   function move(dx, dy) {
@@ -143,10 +155,10 @@ const PMCHome = (() => {
       const inputs = B.state.tv ? B.state.sources.filter(s => s.name !== 'TV') : [];
       $('.tiles', root).innerHTML =
         live.map(tile).join('') +
-        inputs.map(s => `<button class="tile inp${String(s.id) === String(B.state.source) ? ' now' : ''}" data-src="${esc(s.id)}">
-            <span class="lg ic">${I('device', '26%', 2.2)}</span><b>${esc(s.name)}</b><small>${esc(s.label || (s.signal === false ? 'No signal' : ''))}</small></button>`).join('') +
+        inputs.map(s => `<button class="tile inp${String(s.id) === String(B.state.source) ? ' now' : ''}" data-src="${esc(s.id)}" data-name="${esc(s.name)}" data-sub="${esc(s.label || (s.signal === false ? 'No signal' : 'Switch to this input'))}">
+            <span class="face"><span class="lg ic">${I('device', '34%', 2.2)}</span><span class="in">${esc(s.name)}${s.label ? `<small>${esc(s.label)}</small>` : ''}</span></span></button>`).join('') +
         rest.map(tile).join('') +
-        `<button class="tile add" data-go="apps"><span class="lg ic">${I('plus', '26%', 2.4)}</span><b>Add apps</b></button>`;
+        `<button class="tile add" data-go="apps" data-name="Add apps" data-sub="Choose what is on your home"><span class="face"><span class="lg ic">${I('plus', '30%', 2.4)}</span></span></button>`;
       setRows(byRows($$('.tiles .tile', root)));
     },
     livetv() { buildGuide(); },
@@ -165,26 +177,54 @@ const PMCHome = (() => {
   };
   function tile(a) {
     const word = a.system ? ' sys' : !a.logo && !a.icon && !B.iconFor(a) ? ' word' : '';
-    return `<button class="tile${word}" data-id="${a.id}" style="--a:${a.bg};--fg2:${a.fg}">${A.logo(a, '34%')}<b>${esc(a.name)}</b><span class="pin">${I('check')}</span></button>`;
+    const sub = a.id === 'livetv' ? (B.state.tv ? 'Channels, guide and favourites' : 'Needs your TV linked') : a.id === 'browser' ? 'Search and read the web' : 'Opens on your TV';
+    return `<button class="tile${word}" data-id="${a.id}" data-name="${esc(a.name)}" data-sub="${esc(sub)}" style="--a:${a.bg};--fg2:${a.fg}"><span class="face">${A.logo(a, '52%')}<span class="pin">${I('check')}</span></span><span class="nm">${esc(a.name)}</span></button>`;
   }
 
   // ================================================================ Live TV: the guide
+  let ltab = 'now', keepTab = false;
+  const TABS = [['now', 'Channels'], ['guide', 'Guide'], ['fav', 'Favourites']];
+  const favKey = () => 'pmc-tv-fav-' + (PMCSYS.current() ? PMCSYS.current().id : 'all');
+  const favs = () => { try { return new Set(JSON.parse(localStorage.getItem(favKey())) || []); } catch (e) { return new Set(); } };
+  function toggleFav(n) {
+    const f = favs(), k = String(n); const had = f.has(k); had ? f.delete(k) : f.add(k);
+    try { localStorage.setItem(favKey(), JSON.stringify([...f])); } catch (e) {}
+    snd('select'); toast(had ? 'Taken off your favourites' : 'Added to your favourites'); infoKey = ''; refresh();
+  }
   function buildGuide() {
-    const ch = B.state.channels, st = B.state.streams, ok = B.state.tv;
-    $('.p-livetv .guide', root).style.display = ok && ch.length ? '' : 'none';
-    $('.p-livetv .empty', root).textContent = ok ? (ch.length ? '' : 'Getting the channels') : 'Live TV needs your TV linked. See Settings › TV link.';
-    if (!ok || !ch.length) return setRows([]);
-    const now = Date.now() / 1000;
-    $('.p-livetv .list', root).innerHTML = ch.map(c => {
-      const n = c.now, p = n ? Math.max(0, Math.min(1, (now - n.start) / (n.end - n.start))) : 0;
-      return `<button class="chrow" data-n="${c.number}"><span class="num">${c.number}</span><span class="nm">${esc(c.name)}</span>
-        <span class="pg">${n ? esc(n.title) : ''}</span>${n ? `<i class="pr" style="--p:${p}"></i>` : ''}</button>`;
-    }).join('') + st.map(s => `<button class="chrow" data-s="${esc(s.id)}"><span class="num">${I('play', '2.6vh')}</span><span class="nm">${esc(s.name)}</span><span class="pg">Stream</span></button>`).join('');
-    setRows($$('.p-livetv .chrow', root).map(e => [e]));
+    const ch = B.state.channels, st = B.state.streams, ok = B.state.tv, fv = favs();
+    const tabsEl = $('.p-livetv .tabs', root), guide = $('.p-livetv .guide', root), empty = $('.p-livetv .empty', root), hint = $('.p-livetv .hint', root);
+    if (!ok || !ch.length) {
+      tabsEl.style.display = hint.style.display = guide.style.display = 'none';
+      empty.textContent = ok ? 'Getting the channels' : 'Live TV needs your TV linked. See Settings › TV link.';
+      return setRows([]);
+    }
+    tabsEl.style.display = hint.style.display = '';
+    tabsEl.innerHTML = TABS.map(([k, n]) => `<button class="tab${k === ltab ? ' sel' : ''}" data-t="${k}">${n}</button>`).join('');
+    const list = ltab === 'fav' ? ch.filter(c => fv.has(String(c.number))) : ch, now = Date.now() / 1000;
+    guide.classList.toggle('wide', ltab === 'guide');
+    const star = c => `<span class="star" data-f="${c.number}">${I('star')}</span>`;
+    const span = n => n ? `${hm(n.start)} – ${hm(n.end)}` : '';
+    $('.list', guide).innerHTML = (ltab === 'guide'
+      ? list.map(c => `<button class="chrow gd${fv.has(String(c.number)) ? ' fav' : ''}" data-n="${c.number}"><span class="num">${c.number}</span><span class="nm">${esc(c.name)}</span>
+          <span class="gn">${c.now ? esc(c.now.title) : ''}<small>${span(c.now)}</small></span><span class="gn">${c.next ? esc(c.next.title) : ''}<small>${span(c.next)}</small></span>${star(c)}</button>`)
+      : list.map(c => {
+          const n = c.now, p = n ? Math.max(0, Math.min(1, (now - n.start) / (n.end - n.start))) : 0;
+          return `<button class="chrow${fv.has(String(c.number)) ? ' fav' : ''}" data-n="${c.number}"><span class="num">${c.number}</span><span class="nm">${esc(c.name)}</span>
+            <span class="pg">${n ? esc(n.title) : ''}</span>${star(c)}${n ? `<i class="pr" style="--p:${p}"></i>` : ''}</button>`;
+        })).join('') +
+      (ltab === 'now' ? st.map(s => `<button class="chrow" data-s="${esc(s.id)}"><span class="num">${I('play', '2.6vh')}</span><span class="nm">${esc(s.name)}</span><span class="pg">Stream</span></button>`).join('') : '');
+    const none = ltab === 'fav' && !list.length;
+    guide.style.display = none ? 'none' : '';
+    empty.textContent = none ? 'No favourites yet. Press the yellow button on a channel, or tap its star.' : '';
+    hint.innerHTML = '<span><b>OK</b>Watch</span><span><b>Yellow</b>Favourite</span><span><b>Back</b>Menu</span>';
+    setRows([$$('.tab', tabsEl), ...$$('.chrow', guide).map(e => [e])]);
+    if (keepTab) { keepTab = false; row = 0; col = Math.max(0, TABS.findIndex(t => t[0] === ltab)); }
+    else if (row === 0 && rows.length > 1) { row = 1; col = 0; }
   }
   let infoKey = '';
   function guideInfo() {
-    const el = rows[row]?.[0]; const box = $('.p-livetv .info', root); if (!el || !box) return;
+    const el = rows[row]?.[0]; const box = $('.p-livetv .info', root); if (!el || !box || !el.classList.contains('chrow') || ltab === 'guide') return;
     if (el.dataset.s) { const s = B.state.streams.find(x => x.id === el.dataset.s); infoKey = ''; box.innerHTML = s ? `<div class="pic"><span class="cn">Stream</span></div><h2>${esc(s.name)}</h2>` : ''; return; }
     const c = B.state.channels.find(x => String(x.number) === el.dataset.n); if (!c) return;
     const k = c.number + ':' + (c.now ? c.now.start : ''); if (k === infoKey) return; infoKey = k;
@@ -202,6 +242,7 @@ const PMCHome = (() => {
     press(el);
     if (a.id === 'livetv') { snd('select'); return show('livetv', { fresh: true }); }
     if (a.id === 'browser') { snd('select'); return browser.open(); }
+    if (!B.state.tv && a.web) { snd('select'); A.used({ kind: 'app', id: a.id, name: a.name }); return browser.open(a.web); }
     if (!B.state.tv) { snd('wrong'); return toast('Your TV isn’t linked yet. See Settings › TV link.'); }
     snd('select'); A.used({ kind: 'app', id: a.id, name: a.name });
     await A.open(a);
@@ -277,9 +318,9 @@ const PMCHome = (() => {
       const chans = B.state.channels.filter(c => c.name.toLowerCase().includes(q) || String(c.number).startsWith(q) || (c.now && c.now.title.toLowerCase().includes(q)));
       const srcs = B.state.sources.filter(s => s.name !== 'TV' && (s.name + ' ' + (s.label || '')).toLowerCase().includes(q));
       html = apps.slice(0, 6).map(tile).join('') +
-        chans.slice(0, 6).map(c => `<button class="tile chn" data-n="${c.number}"><span class="cnum">${c.number}</span><b>${esc(c.name)}</b><small>${c.now ? esc(c.now.title) : ''}</small></button>`).join('') +
-        srcs.slice(0, 4).map(s => `<button class="tile inp" data-src="${esc(s.id)}"><span class="lg ic">${I('device', '26%', 2.2)}</span><b>${esc(s.name)}</b><small>${esc(s.label || '')}</small></button>`).join('') +
-        `<button class="tile web" data-web="${esc(query.trim())}"><span class="lg ic">${I('globe', '26%', 2.2)}</span><b>On the web</b></button>`;
+        chans.slice(0, 6).map(c => `<button class="tile chn" data-n="${c.number}"><span class="face"><span class="cnum">${c.number}</span><span class="in">${esc(c.name)}<small>${c.now ? esc(c.now.title) : ''}</small></span></span></button>`).join('') +
+        srcs.slice(0, 4).map(s => `<button class="tile inp" data-src="${esc(s.id)}"><span class="face"><span class="lg ic">${I('device', '34%', 2.2)}</span><span class="in">${esc(s.name)}<small>${esc(s.label || '')}</small></span></span></button>`).join('') +
+        `<button class="tile web" data-web="${esc(query.trim())}"><span class="face"><span class="lg ic">${I('globe', '34%', 2.2)}</span><span class="in">On the web</span></span></button>`;
     }
     $('.results', root).innerHTML = q ? `<div class="grid">${html}</div>` : '';
     const keys = $$('.p-search .key', root), res = $$('.results .tile', root);
@@ -327,6 +368,9 @@ const PMCHome = (() => {
   const hasPicture = typeof window.Hisense_GetPictureModeList === 'function' && typeof window.Hisense_SetPictureMode === 'function';
   function pictureModes() { try { return String(Hisense_GetPictureModeList()).split(/[,;|]/).map(x => x.trim()).filter(Boolean); } catch (e) { return []; } }
   const tvInfo = f => { try { return typeof window[f] === 'function' ? String(window[f]()) : ''; } catch (e) { return ''; } };
+  const SLEEPS = [0, 15, 30, 60, 90], sleepName = m => m ? m + ' min' : 'Off';
+  let sleepMin = 0, sleepT = null;
+  function setSleep(m) { sleepMin = m; clearTimeout(sleepT); if (m) sleepT = setTimeout(() => { sleepMin = 0; PMCSYS.rest(); }, m * 60000); }
   const ORD = ['Ask me', '1st profile', '2nd profile', '3rd profile', '4th profile', '5th profile'];
   function CATS() {
     const l = look(), s = B.state, many = (PMCSYS.profiles() || []).length > 1;
@@ -365,7 +409,14 @@ const PMCHome = (() => {
       { k: 'TV guide', info: guideOk ? 'Up to date' : 'Not loaded', good: guideOk },
       { k: 'Pi address', info: addr || 'Not set', act: () => osk.open({ value: addr, keys: 'ip', title: 'Pi address', done: v => { B.setAddress(v); toast(v ? 'Linking to ' + v : 'Pi address cleared'); keepRow(); } }) },
     ] });
-    c.push({ name: 'Power', icon: 'bolt', rows: [{ k: 'Rest, restart or turn off', act: () => PMC.openPower() }] });
+    c.push({ name: 'Phone remote', icon: 'mobile', rows: [
+      { k: 'Open this on your phone', info: location.host ? location.host + '/remote/' : 'Needs the Pi' },
+      { k: 'Controls', info: 'Volume, inputs, apps, typing' },
+    ] });
+    c.push({ name: 'Power', icon: 'bolt', rows: [
+      { k: 'Sleep timer', choice: SLEEPS.map(sleepName), value: sleepName(sleepMin), set: v => setSleep(parseInt(v) || 0) },
+      { k: 'Rest, restart or turn off', act: () => PMC.openPower() },
+    ] });
     const model = (tvInfo('Hisense_GetBrand') + ' ' + tvInfo('Hisense_GetModelName')).trim();
     c.push({ name: 'About', icon: 'info', rows: [
       ...(model ? [{ k: 'TV', info: model }] : []),
@@ -380,9 +431,9 @@ const PMCHome = (() => {
     $('.cats', root).innerHTML = cats.map((c, i) => `<button class="cat${i === cat ? ' sel' : ''}" data-c="${i}">${I(c.icon)}<span>${c.name}</span></button>`).join('');
     $('.opts', root).innerHTML = cats[cat].rows.map((r, i) => {
       let v = '';
-      if (r.slider) v = r.value == null ? '<span class="dim">Not linked</span>' : `<span class="slider" style="--v:${r.value / 100}"><i></i></span><span class="n">${r.value}</span>`;
+      if (r.slider) v = r.value == null ? '<span class="dim">Not linked</span>' : `<span class="slider" style="--s:${r.value / 100}"><i></i></span><span class="n">${r.value}</span>`;
       else if (r.toggle) v = `<span class="toggle${r.value ? ' on' : ''}"></span>`;
-      else if (r.choice) v = `<span class="chv">${r.swatch ? `<i class="sw" style="background:${THEMES[r.value]}"></i>` : ''}${esc(r.value)}</span>`;
+      else if (r.choice) v = `<span class="chv"><i class="arr l" data-d="-1"></i><span class="cv">${r.swatch ? `<i class="sw" style="background:${THEMES[r.value]}"></i>` : ''}${esc(r.value)}</span><i class="arr r" data-d="1"></i></span>`;
       else if (r.info != null) v = `${r.good != null ? `<i class="dot${r.good ? ' ok' : ''}"></i>` : ''}<span>${esc(r.info)}</span>`;
       return `<button class="opt${r.info != null && !r.act ? ' ro' : ''}${r.choice ? ' cho' : ''}" data-r="${i}"><span class="k">${esc(r.k)}</span><span class="v">${v}</span></button>`;
     }).join('');
@@ -424,51 +475,34 @@ const PMCHome = (() => {
   // ================================================================ on-screen keyboard (Coe, the browser, the Pi address)
   const osk = (() => {
     const el = $('.osk', root), field = $('.ofield', el), keysEl = $('.okeys', el);
-    const SETS = {
-      text: ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL\'', 'ZXCVBNM,.?'],
-      web: ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL-', 'ZXCVBNM./:'],
-      ip: ['123', '456', '789', '.0'],
-    };
-    let o = null, val = '', grid = [], r = 0, c = 0, physical = false;   // physical: typing on a real keyboard, so Enter means done
-    function open(opts) {
-      o = opts; val = opts.value || ''; r = opts.keys === 'ip' ? 0 : 1; c = 0; physical = false;
-      const set = SETS[opts.keys || 'text'];
-      const extra = opts.keys === 'ip' ? [['del', I('back')], ['ok', 'Done']] : [[' ', 'Space'], ['del', I('back')], ['ok', opts.okLabel || 'Done']];
-      keysEl.className = 'okeys ' + (opts.keys || 'text');
-      keysEl.innerHTML = set.map(rw => `<div class="orow">${[...rw].map(ch => `<button class="ok-k" data-k="${esc(ch)}">${esc(ch)}</button>`).join('')}</div>`).join('') +
-        `<div class="orow">${extra.map(([k, l]) => `<button class="ok-k w" data-k="${k}">${l}</button>`).join('')}</div>`;
-      grid = $$('.orow', keysEl).map(rw => $$('.ok-k', rw));
-      el.dataset.at = opts.at || 'mid';
-      el.classList.add('on'); paintK(); paintF(false);
-    }
-    const close = () => { el.classList.remove('on'); o = null; };
+    let o = null, val = '', kb = null, physical = false, type = 'text';   // physical: typing on a real keyboard, so Enter means done
     const paintF = typed => { field.innerHTML = `${o.title ? `<span class="ot">${esc(o.title)}</span>` : ''}<span class="ov">${esc(val)}<i class="caret"></i></span>`; if (typed !== false && o.change) o.change(val); };
-    function paintK() { $$('.ok-k', keysEl).forEach(k => k.classList.remove('f')); grid[r][c].classList.add('f'); }
-    function typeKey(k, btn) {
-      if (btn) press(btn);
-      if (k === 'ok') { const v = val.trim(), d = o.done; snd('select'); close(); d && d(v); return; }
-      if (k === 'del') { if (!val) return snd('back'); val = val.slice(0, -1); snd('digit'); return paintF(); }
-      if (val.length >= (o.max || 120)) return snd('wrong');
-      const ch = o.keys === 'text' ? (val.length === 0 || /[.?!]\s$/.test(val) ? k : k.toLowerCase()) : o.keys === 'web' ? k.toLowerCase() : k;
-      val += ch; snd('digit'); paintF();
+    function open(opts) {
+      o = opts; val = opts.value || ''; physical = false; type = opts.keys === 'ip' ? 'ip' : opts.keys === 'web' ? 'web' : 'text';
+      kb = PMCKB.make({ type, getValue: () => val, doneLabel: opts.okLabel || 'Done',
+        onType: ch => { if (val.length + ch.length > (o.max || 120)) return snd('wrong'); if (type === 'ip' && !/^[0-9.]$/.test(ch)) return; val += ch; paintF(); },
+        onDel: () => { val = val.slice(0, -1); paintF(); }, onDone: finish });
+      keysEl.innerHTML = ''; keysEl.append(kb.el); kb.focusFirst(); kb.setActive(true);
+      el.dataset.at = opts.at || 'mid'; el.dataset.kb = type; el.classList.add('on'); paintF(false);
     }
+    const close = () => { el.classList.remove('on'); o = null; kb = null; keysEl.innerHTML = ''; };
+    function finish() { const v = val.trim(), d = o && o.done; close(); d && d(v); }
     function key(e, k) {
       if (!o) return false;
       if (k.startsWith('Arrow')) physical = false;
-      if (k === 'ArrowUp' || k === 'ArrowDown') {
-        const to = r + (k === 'ArrowUp' ? -1 : 1); if (to < 0 || to >= grid.length) return true;
-        const x = grid[r][c].getBoundingClientRect(), cx = x.left + x.width / 2; r = to; let b = 0, bd = 1e9;
-        grid[r].forEach((kk, i) => { const q = kk.getBoundingClientRect(), d = Math.abs(q.left + q.width / 2 - cx); if (d < bd) { bd = d; b = i; } });
-        c = b; snd('move'); paintK(); return true;
-      }
-      if (k === 'ArrowLeft' || k === 'ArrowRight') { const to = c + (k === 'ArrowLeft' ? -1 : 1); if (to < 0 || to >= grid[r].length) return true; c = to; snd('move'); paintK(); return true; }
-      if (k === 'Enter') { if (physical) { typeKey('ok'); return true; } const b = grid[r][c]; typeKey(b.dataset.k, b); return true; }
+      if (k === 'Enter' && physical) { snd('select'); finish(); return true; }
+      if (k === 'Backspace' && physical && val) { val = val.slice(0, -1); snd('digit'); paintF(); return true; }
+      if (kb && kb.key(e, k)) return true;
       if (BACKS.includes(k)) { snd('back'); const cl = o.cancel; close(); cl && cl(); return true; }
-      if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey) { physical = true; if (val.length < (o.max || 120)) { val += e.key; snd('digit'); paintF(); } return true; }
+      if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
+        physical = true; if (type === 'ip' && !/[0-9.]/.test(e.key)) return true;
+        if (val.length < (o.max || 120)) { val += type === 'web' ? e.key.toLowerCase() : e.key; snd('digit'); paintF(); }
+        return true;
+      }
       return true;
     }
-    keysEl.addEventListener('click', e => { const b = e.target.closest('.ok-k'); if (b && o) typeKey(b.dataset.k, b); });
-    return { open, close, key, get on() { return !!o; } };
+    function setValue(v, submit) { if (!o) return; val = String(v).slice(0, o.max || 120); paintF(); if (submit) finish(); }
+    return { open, close, key, setValue, get on() { return !!o; } };
   })();
 
   // ================================================================ Coe: the bar along the bottom, with the ripple
@@ -611,12 +645,80 @@ const PMCHome = (() => {
     return { open, close, key, render, get on() { return isOpen; } };
   })();
 
+  // ================================================================ quick settings: one press, over anything inside PMC TV
+  const qb = (() => {
+    const el = $('.qb', root), hot = $('.qhot', root);
+    let on = false, grid = [], r = 0, c = 0, idle = null, dwell = null;
+    const clamp01 = v => Math.max(0, Math.min(1, v));
+    function html() {
+      const st = B.state, srcs = st.tv ? st.sources : [], v = st.volume;
+      const d = new Date(), clock = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+      return `<div class="qh">Quick settings<small>${clock}</small></div>
+        <div><div class="ql">Volume</div><div class="qr vol">
+          <button class="qbt" data-q="vd">${I('minus')}</button><div class="qs" data-q="vs" style="--s:${(v || 0) / 100}"><i></i></div><span class="qn">${st.mute ? '–' : (v ?? '–')}</span>
+          <button class="qbt${st.mute ? ' now' : ''}" data-q="mute">${I(st.mute ? 'mute' : 'volume')}</button><button class="qbt" data-q="vu">${I('plus')}</button></div></div>
+        ${srcs.length ? `<div><div class="ql">Inputs</div><div class="qr">${srcs.map(x => `<button class="qbt${String(x.id) === String(st.source) ? ' now' : ''}" data-q="src" data-id="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div></div>` : ''}
+        <div><div class="ql">Power</div><div class="qr"><button class="qbt" data-q="sleep">${I('timer')}Sleep ${esc(sleepName(sleepMin))}</button><button class="qbt" data-q="rest">${I('moon')}Rest</button><button class="qbt" data-q="power">${I('bolt')}Off or restart</button></div></div>
+        ${st.tv ? '' : '<div class="qno">Your TV isn’t linked, so volume and inputs are off.</div>'}`;
+    }
+    function paintQ() { $$('.f', el).forEach(x => x.classList.remove('f')); const x = grid[r] && grid[r][c]; if (x) x.classList.add('f'); }
+    function build() { el.innerHTML = html(); grid = $$('.qr', el).map(rw => $$('.qbt, .qs', rw)); r = Math.min(r, grid.length - 1); c = Math.min(c, grid[r].length - 1); paintQ(); }
+    function open() {
+      if (on) return; on = true; root.classList.add('qopen'); r = 0; c = 1; build(); el.classList.add('on'); snd('select'); poke();
+    }
+    function close() { if (!on) return; on = false; root.classList.remove('qopen'); el.classList.remove('on'); clearTimeout(idle); }
+    function poke() { clearTimeout(idle); idle = setTimeout(close, 12000); }
+    function setVol(fr) { if (!B.setVolume(Math.round(clamp01(fr) * 100))) toast('Your TV isn’t linked yet.'); else snd('move'); }
+    function act(b) {
+      if (!b) return; press(b); poke();
+      const q = b.dataset.q;
+      if (q === 'vd') return volume(-2);
+      if (q === 'vu') return volume(2);
+      if (q === 'mute') { volKeyed = true; if (!B.toggleMute()) { volKeyed = false; toast('Your TV isn’t linked yet.'); } else snd('select'); return; }
+      if (q === 'src') { close(); return switchInput(b.dataset.id, b); }
+      if (q === 'sleep') { const i = (SLEEPS.indexOf(sleepMin) + 1) % SLEEPS.length; setSleep(SLEEPS[i]); snd('select'); return build(); }
+      if (q === 'rest') { close(); snd('select'); return PMCSYS.rest(); }
+      if (q === 'power') { close(); return PMC.openPower(); }
+    }
+    function key(e, k) {
+      poke();
+      if (BACKS.includes(k) || k === 'Info' || k === 'ContextMenu' || k === 'Menu' || k === 'i' || k === 'I') { snd('back'); close(); return true; }
+      const cur = grid[r] && grid[r][c];
+      if (k === 'ArrowLeft' || k === 'ArrowRight') {
+        const d = k === 'ArrowRight' ? 1 : -1;
+        if (cur && cur.dataset.q === 'vs') { volume(d * 2); return true; }
+        const to = c + d; if (to >= 0 && to < grid[r].length) { c = to; snd('move'); paintQ(); } return true;
+      }
+      if (k === 'ArrowUp' || k === 'ArrowDown') {
+        const to = r + (k === 'ArrowUp' ? -1 : 1); if (to < 0 || to >= grid.length) return true;
+        const x = cur.getBoundingClientRect(), cx = x.left + x.width / 2; let best = 0, bd = 1e9;
+        grid[to].forEach((e2, i) => { const q = e2.getBoundingClientRect(), dd = Math.abs(q.left + q.width / 2 - cx); if (dd < bd) { bd = dd; best = i; } });
+        r = to; c = best; snd('move'); paintQ(); return true;
+      }
+      if (k === 'Enter' || k === ' ') { if (cur && cur.dataset.q === 'vs') { volKeyed = true; B.toggleMute(); return true; } act(cur); return true; }
+      return true;
+    }
+    el.addEventListener('mouseover', e => { const b = e.target.closest('.qbt, .qs'); if (!b || !on) return; grid.forEach((rw, i) => { const j = rw.indexOf(b); if (j >= 0 && (i !== r || j !== c)) { r = i; c = j; paintQ(); } }); });
+    el.addEventListener('click', e => {
+      const b = e.target.closest('.qbt, .qs'); if (!b) return;
+      if (b.dataset.q === 'vs') { const q = b.getBoundingClientRect(); return setVol((e.clientX - q.left) / q.width); }
+      act(b);
+    });
+    // the bottom-right corner: a pointer remote moves there, or the key on the remote
+    hot.addEventListener('mouseenter', () => { clearTimeout(dwell); dwell = setTimeout(open, 350); });
+    hot.addEventListener('mouseleave', () => clearTimeout(dwell));
+    hot.addEventListener('click', e => { e.stopPropagation(); clearTimeout(dwell); open(); });
+    B.on('volume', () => { if (on) { const rr = r, cc = c; build(); r = rr; c = cc; paintQ(); } });
+    B.on('source', () => { if (on) build(); });
+    return { open, close, key, get on() { return on; } };
+  })();
+
   // ================================================================ volume: our own display, for the slider and the physical remote
   const hud = $('.volhud', root); let hudT = null, volKeyed = false;
   function paintVolume(s) {
     const v = s.volume;
     $('.top .vol', root).innerHTML = s.tv && v != null ? `${I(s.mute ? 'mute' : 'volume')}<span>${s.mute ? 'Muted' : v}</span>` : '';
-    $('.num', hud).textContent = s.mute ? '–' : (v ?? '–'); hud.style.setProperty('--v', (v || 0) / 100);
+    $('.num', hud).textContent = s.mute ? '–' : (v ?? '–'); hud.style.setProperty('--s', (v || 0) / 100);
     $('.ic', hud).innerHTML = I(s.mute ? 'mute' : 'volume'); hud.classList.toggle('mute', !!s.mute);
     PMCSound.setLevel(s.mute ? 0 : SOUNDS[look().sounds] ?? 1);          // muted means muted: the menu sounds too
     if (page === 'settings' && inOpts && cats[cat] && cats[cat].name === 'Sound') keepRow();
@@ -646,6 +748,7 @@ const PMCHome = (() => {
       return show(g, { fresh: g !== page });
     }
     const el = current(); if (!el) return;
+    if (el.classList.contains('tab')) { press(el); snd('select'); ltab = el.dataset.t; keepTab = true; BUILD.livetv(); return paint(); }
     if (page === 'search' && el.classList.contains('key')) return typeSearch(el.dataset.k, el);
     if (page === 'apps' && el.classList.contains('edit')) return toggleEdit(el);
     if (page === 'apps' && editing && el.classList.contains('tile')) return editTap(el);
@@ -658,7 +761,11 @@ const PMCHome = (() => {
   }
 
   // ================================================================ keys (system.js passes them here while home is showing)
+  const QUICK = ['Info', 'ContextMenu', 'Menu', 'ColorF3Blue', 'F10'];
   function key(e, k, num) {
+    if (qb.on) return qb.key(e, k);
+    if (QUICK.includes(k) || ((k === 'i' || k === 'I') && !osk.on && !coe.open && page !== 'search') || (k === 'ColorF2Yellow' && page !== 'livetv')) return qb.open();
+    if (page === 'livetv' && zone === 'page' && !osk.on && ['ColorF2Yellow', 'Yellow', 'y', 'Y'].includes(k)) { const el = current(); if (el && el.dataset.n) toggleFav(el.dataset.n); return; }
     if (coe.open) { if (osk.on) return osk.key(e, k); if (BACKS.includes(k)) { snd('back'); return coe.hide(); } return; }
     if (browser.on) return browser.key(e, k);
     if (osk.on) return osk.key(e, k);
@@ -697,14 +804,72 @@ const PMCHome = (() => {
   }
 
   // pointer and touch
-  const HIT = '.mi, .tile, .chrow, .key, .btn, .cat, .opt:not(.ro)';
+  const HIT = '.mi, .tile, .chrow, .key, .btn, .cat, .tab, .opt:not(.ro)';
+  const blocked = () => coe.open || browser.on || osk.on || qb.on;
+  function settingsPointer(e) {
+    const t = e.target, cEl = t.closest('.cat'), oEl = t.closest('.opt:not(.ro)');
+    if (cEl) { cat = +cEl.dataset.c; inOpts = false; snd('move'); buildSettings(); zone = 'page'; paint(); return true; }
+    if (!oEl) return false;
+    const idx = +oEl.dataset.r, arr = t.closest('.arr'), sl = t.closest('.slider');
+    if (!inOpts) { inOpts = true; buildSettings(); }
+    const el = $(`.opts .opt[data-r="${idx}"]`, root), ri = rows.findIndex(x => x[0] === el);
+    if (ri >= 0) { zone = 'page'; row = ri; col = 0; paint(); }
+    const rw = cats[cat].rows[idx];
+    if (arr) { settingsKey(+arr.dataset.d > 0 ? 'ArrowRight' : 'ArrowLeft'); return true; }
+    if (sl && rw.slider) { const q = sl.getBoundingClientRect(); if (!B.setVolume(Math.round(Math.max(0, Math.min(1, (e.clientX - q.left) / q.width)) * 100))) toast('Your TV isn’t linked yet.'); else snd('move'); return true; }
+    settingsKey('Enter'); return true;
+  }
   root.addEventListener('mouseover', e => {
-    const el = e.target.closest(HIT); if (!el || el.classList.contains('f') || coe.open || browser.on || osk.on) return;
+    if (blocked()) return;
+    if (page === 'settings') {
+      const cEl = e.target.closest('.cat'), oEl = e.target.closest('.opt:not(.ro)');
+      if (cEl) { const i = +cEl.dataset.c; if (i !== cat || inOpts) { cat = i; inOpts = false; buildSettings(); zone = 'page'; paint(); } return; }
+      if (oEl) {
+        const idx = +oEl.dataset.r; if (!inOpts) { inOpts = true; buildSettings(); }
+        const el = $(`.opts .opt[data-r="${idx}"]`, root), ri = rows.findIndex(x => x[0] === el);
+        if (ri >= 0 && (zone !== 'page' || ri !== row)) { zone = 'page'; row = ri; col = 0; paint(); }
+        return;
+      }
+    }
+    const el = e.target.closest(HIT); if (!el || el.classList.contains('f')) return;
     const mi = menu.indexOf(el);
     if (mi >= 0) { zone = 'menu'; menuF = mi; return paint(); }
     rows.forEach((r, i) => { const c = r.indexOf(el); if (c >= 0) { zone = 'page'; row = i; col = c; paint(); } });
   });
-  root.addEventListener('click', e => { if (e.target.closest(HIT) && !coe.open && !browser.on && !osk.on) activate(); });
+  root.addEventListener('click', e => {
+    if (qb.on) { if (!e.target.closest('.qb')) qb.close(); return; }
+    if (coe.open || browser.on || osk.on) return;
+    const st = e.target.closest('.star'); if (st && page === 'livetv') { toggleFav(st.dataset.f); return; }
+    if (page === 'settings' && settingsPointer(e)) return;
+    const hit = e.target.closest(HIT);
+    if (hit) { focusEl(hit); activate(); }
+  });
+  function focusEl(el) {                       // a click always acts on the thing clicked, even if the pointer never "hovered" it first
+    const mi = menu.indexOf(el);
+    if (mi >= 0) { zone = 'menu'; menuF = mi; return paint(); }
+    rows.forEach((r, i) => { const c = r.indexOf(el); if (c >= 0) { zone = 'page'; row = i; col = c; paint(); } });
+  }
+  let wheelT = 0;
+  root.addEventListener('wheel', e => {
+    if (qb.on || osk.on) return; const n = performance.now(); if (n - wheelT < 110) return; wheelT = n;
+    key(e, e.deltaY > 0 ? 'ArrowDown' : 'ArrowUp');
+  }, { passive: true });
+
+  // the phone remote: typed text and the bottom row of buttons
+  function phoneText(value, submit) {
+    if (osk.on) return osk.setValue(value, submit);
+    if (!String(value).trim()) return;
+    if (page !== 'search') { closeAll(); show('search', { fresh: true }); }
+    query = String(value).slice(0, 24); buildKeys(); runSearch(); paint();
+  }
+  function closeAll() { if (coe.open) coe.hide(); if (browser.on) browser.close(); if (playing) stop(); osk.close(); qb.close(); root.classList.remove('leaving'); }
+  function navTo(to) {
+    if (to === 'quick') return qb.open();
+    closeAll();
+    if (to === 'coe') return coe.show();
+    if (to === 'home') return show('home', { menu: true });
+    if (BUILD[to]) { if (to === 'settings') inOpts = false; show(to, { fresh: true }); }
+  }
 
   // ================================================================ coming and going
   function enter() {
@@ -722,8 +887,8 @@ const PMCHome = (() => {
   setInterval(() => { if (page === 'livetv' && !coe.open) { infoKey = ''; refresh(); } }, 60000);
 
   return {
-    key, enter, show, toast, volume, browser, coe, osk,
+    key, enter, show, toast, volume, browser, coe, osk, qb, phoneText, navTo,
     get page() { return page; }, get playing() { return !!playing; }, get moving() { return moving(); }, get plain() { return plain(); },
-    get busy() { return coe.open || browser.on || !!playing; },
+    get busy() { return coe.open || browser.on || !!playing || qb.on; },
   };
 })();

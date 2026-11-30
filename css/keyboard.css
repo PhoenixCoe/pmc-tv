@@ -1,0 +1,20 @@
+/* the shared keyboard */
+:is(#home,body) .pk{display:flex;flex-direction:column;gap:calc(1.1*var(--v));align-items:center}
+:is(#home,body) .pk .kr{display:flex;gap:calc(1.1*var(--v));justify-content:center;width:100%}
+:is(#home,body) .pk .k{all:unset;box-sizing:border-box;cursor:pointer;min-width:calc(6.6*var(--v));height:calc(6.8*var(--v));padding:0 calc(1*var(--v));display:grid;place-items:center;background:#1f1f1f;border:3px solid #2e2e2e;box-shadow:4px 4px 0 #000;
+  font-family:var(--t);font-size:calc(3.2*var(--v));line-height:1;padding-top:calc(.3*var(--v));
+  transition:transform .1s var(--x),box-shadow .1s var(--x),background-color .1s,color .1s,filter .1s}
+:is(#home,body) .pk.up .k:not(.t){text-transform:uppercase}
+:is(#home,body) .pk .k.t{font-family:var(--d);text-transform:uppercase;font-size:calc(2.4*var(--v));min-width:calc(12*var(--v));background:#171717}
+:is(#home,body) .pk .k.t svg{width:calc(3*var(--v));height:calc(3*var(--v))}
+:is(#home,body) .pk .t-del,:is(#home,body) .pk .t-shift{min-width:calc(10*var(--v))}
+:is(#home,body) .pk .t-space{flex:1;max-width:calc(46*var(--v));min-width:calc(30*var(--v))}
+:is(#home,body) .pk .t-shift.on{background:#2e2e2e;color:#fff}
+:is(#home,body) .pk.lock .t-shift{background:#FAFAF7;color:#171717}
+:is(#home,body) .pk .k.go{background:#FAFAF7;color:#171717;border-color:#FAFAF7;min-width:calc(15*var(--v));font-size:calc(2.6*var(--v))}
+:is(#home,body) .pk .k.f{background:#FAFAF7;color:#171717;border-color:#FAFAF7;transform:translate(-3px,-3px) scale(1.06);box-shadow:8px 8px 0 var(--acc,#337957);z-index:2;position:relative}
+:is(#home,body) .pk .k.go.f{background:var(--acc,#337957);color:#fff;border-color:#FAFAF7}
+:is(#home,body) .pk .k.press{transform:translate(3px,3px)!important;box-shadow:1px 1px 0 var(--acc,#337957)!important;filter:brightness(.82);transition-duration:.04s}
+:is(#home,body) .pk-ip .k{min-width:calc(10*var(--v));height:calc(8*var(--v));font-size:calc(3.6*var(--v))}
+:is(#home,body) .pk-ip .kr{gap:calc(1.2*var(--v));width:auto}
+@media (prefers-reduced-motion:reduce){.pk .k{transition:none}}

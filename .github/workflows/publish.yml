@@ -21,6 +21,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Check the code
         run: |
@@ -29,11 +32,26 @@ jobs:
           bash -n install.sh
           bash -n pmc-tv-update.sh
 
+      # Version numbers are the date: 2026.11.30. A second version the same day ends in a letter (2026.11.30a),
+      # then b, c and so on, the same way Coe numbers its versions.
+      - name: Work out the version
+        id: ver
+        run: |
+          day=$(TZ=Europe/London date +%Y.%m.%d)
+          n=$(git tag --list "v${day}*" | wc -l)
+          suffix=$(python3 -c "
+          n=$n; s=''
+          while n > 0:
+              n, r = divmod(n - 1, 26); s = chr(97 + r) + s
+          print(s)")
+          echo "version=${day}${suffix}" >> "$GITHUB_OUTPUT"
+          echo "${day}${suffix}" > VERSION
+          echo "This is version ${day}${suffix}"
+
       - name: Build the site
         run: |
-          echo "build-${{ github.run_number }}" > VERSION
           mkdir _site
-          cp -r index.html css js fonts logos img CNAME VERSION _site/
+          cp -r index.html css js fonts logos img remote CNAME VERSION _site/
 
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -41,12 +59,12 @@ jobs:
 
       - name: Package for the Pi
         run: |
-          zip -qr pmc-tv.zip index.html css js fonts logos img pmc-tv-service.py bridge.py install.sh pmc-tv-update.sh VERSION
+          zip -qr pmc-tv.zip index.html css js fonts logos img remote pmc-tv-service.py bridge.py install.sh pmc-tv-update.sh VERSION
 
       - uses: softprops/action-gh-release@v3
         with:
-          tag_name: build-${{ github.run_number }}
-          name: Build ${{ github.run_number }}
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: PMC TV ${{ steps.ver.outputs.version }}
           files: pmc-tv.zip
           make_latest: true
 

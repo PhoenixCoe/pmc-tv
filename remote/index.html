@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>PMC TV Remote</title>
+<style>
+@font-face{font-family:"PMC Symbols L2";src:url(../fonts/PMCSymbolsL2.woff2) format("woff2");unicode-range:U+0022,U+0023,U+0024,U+0025,U+0026,U+0027,U+002A,U+003C,U+003E,U+003F,U+0040,U+005B,U+005D,U+005E,U+005F,U+0060,U+007B,U+007C,U+007D,U+007E,U+00A1,U+00A3,U+00A9,U+00AB,U+00AE,U+00B0,U+00B1,U+00B7,U+00BB,U+00BF,U+00D7,U+00F7,U+2013,U+2014,U+2018,U+2019,U+201C,U+201D,U+2022,U+2026,U+2190,U+2191,U+2192,U+2193,U+2212,U+2713;font-display:block}
+@font-face{font-family:"PMC Symbols L4 Upright";src:url(../fonts/PMCSymbolsL4Upright.woff2) format("woff2");unicode-range:U+0022,U+0023,U+0024,U+0025,U+0026,U+0027,U+002A,U+003C,U+003E,U+003F,U+0040,U+005B,U+005D,U+005E,U+005F,U+0060,U+007B,U+007C,U+007D,U+007E,U+00A1,U+00A3,U+00A9,U+00AB,U+00AE,U+00B0,U+00B1,U+00B7,U+00BB,U+00BF,U+00D7,U+00F7,U+2013,U+2014,U+2018,U+2019,U+201C,U+201D,U+2022,U+2026,U+2190,U+2191,U+2192,U+2193,U+2212,U+2713;font-display:block}
+@font-face{font-family:"PMC Header";src:url(../fonts/PMCHeader.woff2) format("woff2");font-display:block}
+@font-face{font-family:"PMC Font";src:url(../fonts/PMCFontUpright.woff2) format("woff2");font-display:block}
+:root{--d:"PMC Symbols L2","PMC Header",sans-serif;--t:"PMC Symbols L4 Upright","PMC Font",monospace;--white:#FAFAF7;--ink:#171717;--acc:#337957;--x:cubic-bezier(.16,1,.3,1)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:#000;color:var(--white);font-family:var(--t);overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button{all:unset;box-sizing:border-box;cursor:pointer}
+header{display:flex;align-items:center;gap:12px;padding:14px 18px 10px}
+header img{height:22px}
+.stat{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:14px;opacity:.85}
+.stat i{width:10px;height:10px;background:#B4503F}.stat.ok i{background:#4E9A6E}
+.pwr{width:44px;height:44px;display:grid;place-items:center;border:3px solid #2e2e2e;background:#111;box-shadow:4px 4px 0 #000}
+.pwr svg{width:22px;height:22px}
+main{flex:1;min-height:0;position:relative}
+section{position:absolute;inset:0;padding:6px 18px 10px;display:none;flex-direction:column;gap:14px;overflow-y:auto}
+section.on{display:flex}
+.b{display:grid;place-items:center;text-align:center;background:#161616;border:3px solid #2e2e2e;box-shadow:5px 5px 0 #000;font-family:var(--d);text-transform:uppercase;font-size:20px;line-height:1;min-height:58px;padding-top:3px;
+  transition:transform .08s var(--x),box-shadow .08s var(--x),background-color .08s,color .08s}
+.b svg{width:26px;height:26px}
+.b.dn,.b:active{background:var(--white);color:var(--ink);border-color:var(--white);transform:translate(3px,3px);box-shadow:1px 1px 0 var(--acc)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:min(100%,330px);margin:6px auto 0}
+.pad .b{aspect-ratio:1;min-height:0}
+.pad .ok{background:var(--white);color:var(--ink);border-color:var(--white);font-size:30px;box-shadow:5px 5px 0 var(--acc)}
+.pad .ok.dn,.pad .ok:active{background:#cfcfca}
+.row{display:grid;gap:12px;grid-template-columns:repeat(3,1fr)}
+.row.two{grid-template-columns:repeat(2,1fr)}
+.vc{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.col{display:grid;gap:10px}
+.lab{font-family:var(--d);text-transform:uppercase;font-size:15px;opacity:.7;text-align:center}
+.vol{height:6px;background:#222;border:2px solid #000;position:relative}.vol i{position:absolute;inset:0;background:var(--white);transform-origin:0 50%;transform:scaleX(var(--v,.3));transition:transform .1s}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:min(100%,330px);margin:0 auto}
+.nums .b{font-size:30px;min-height:64px}
+.field{display:flex;gap:10px}
+.field input{all:unset;flex:1;min-width:0;background:#111;border:3px solid #2e2e2e;padding:14px 14px 11px;font-size:20px;user-select:text;-webkit-user-select:text}
+.field input:focus{border-color:var(--white);box-shadow:5px 5px 0 var(--acc)}
+.field .b{min-width:84px}
+.list{display:grid;gap:10px}
+.item{display:flex;align-items:center;gap:12px;padding:0 14px;min-height:62px;background:#111;border:3px solid #262626;box-shadow:4px 4px 0 #000;font-family:var(--d);text-transform:uppercase;font-size:20px;padding-top:3px}
+.item small{font-family:var(--t);text-transform:none;font-size:14px;opacity:.6;margin-left:auto;padding-top:0}
+.item img{width:36px;height:36px;object-fit:cover;flex:none;border:2px solid #000;margin-top:-3px}
+.item.dn,.item:active{background:var(--white);color:var(--ink);border-color:var(--white)}
+.item.on{border-color:var(--white)}
+.empty{font-size:16px;opacity:.7;text-align:center;padding:30px 10px;line-height:1.5}
+nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:4px solid #1f1f1f;background:#000}
+nav button{display:grid;place-items:center;gap:4px;padding:10px 0 9px;font-family:var(--d);text-transform:uppercase;font-size:14px;opacity:.55}
+nav button svg{width:24px;height:24px}
+nav button.on{opacity:1;box-shadow:inset 0 4px 0 var(--acc)}
+.toast{position:fixed;left:50%;bottom:92px;transform:translate(-50%,10px);opacity:0;background:#000;border:3px solid #2e2e2e;padding:10px 16px 8px;font-size:15px;pointer-events:none;transition:opacity .2s,transform .3s var(--x);white-space:nowrap}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.setup{padding:22px;font-size:17px;line-height:1.5}
+.setup input{all:unset;display:block;margin:14px 0;background:#111;border:3px solid #2e2e2e;padding:14px;font-size:20px;width:100%;user-select:text;-webkit-user-select:text}
+</style>
+</head>
+<body>
+<header><img src="../logos/pmc-mark-white.svg" alt="PMC"><div class="stat" id="stat"><i></i><span>Linking</span></div>
+  <button class="pwr" data-p="power" aria-label="Power"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"><path d="M12 3v8"/><path d="M6.6 6.6a7.5 7.5 0 1 0 10.8 0"/></svg></button></header>
+<main>
+  <section id="s-remote" class="on">
+    <div class="pad">
+      <span></span><button class="b" data-k="KEY_UP" data-rep aria-label="Up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"><path d="M5 15l7-7 7 7"/></svg></button><span></span>
+      <button class="b" data-k="KEY_LEFT" data-rep aria-label="Left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="b ok" data-k="KEY_OK">OK</button>
+      <button class="b" data-k="KEY_RIGHT" data-rep aria-label="Right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"><path d="M9 5l7 7-7 7"/></svg></button>
+      <span></span><button class="b" data-k="KEY_DOWN" data-rep aria-label="Down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"><path d="M5 9l7 7 7-7"/></svg></button><span></span>
+    </div>
+    <div class="row two"><button class="b" data-k="KEY_BACK">Back</button><button class="b" data-nav="home">Home</button></div>
+    <div class="vc">
+      <div class="col"><div class="lab">Volume <span id="vn"></span></div>
+        <div class="vol" id="vbar"><i></i></div>
+        <div class="row two"><button class="b" data-vol="-2" data-rep>&minus;</button><button class="b" data-vol="2" data-rep>+</button></div>
+        <button class="b" data-p="mute" id="mute">Mute</button></div>
+      <div class="col"><div class="lab">Channel</div>
+        <button class="b" data-k="KEY_CHANNELUP" data-rep>+</button><button class="b" data-k="KEY_CHANNELDOWN" data-rep>&minus;</button>
+        <button class="b" data-nav="search">Search</button></div>
+    </div>
+  </section>
+  <section id="s-keys">
+    <div class="field"><input id="txt" placeholder="Type for the TV" autocomplete="off" autocapitalize="sentences" enterkeyhint="send"><button class="b" id="send">Send</button></div>
+    <div class="row two"><button class="b" data-nav="coe">Ask Coe</button><button class="b" data-nav="search">Search</button></div>
+    <div class="nums">
+      <button class="b" data-d="1">1</button><button class="b" data-d="2">2</button><button class="b" data-d="3">3</button>
+      <button class="b" data-d="4">4</button><button class="b" data-d="5">5</button><button class="b" data-d="6">6</button>
+      <button class="b" data-d="7">7</button><button class="b" data-d="8">8</button><button class="b" data-d="9">9</button>
+      <button class="b" data-nav="livetv">Live</button><button class="b" data-d="0">0</button><button class="b" data-k="KEY_OK">OK</button>
+    </div>
+  </section>
+  <section id="s-inputs"><div class="list" id="inputs"></div></section>
+  <section id="s-apps"><div class="list" id="apps"></div></section>
+</main>
+<nav>
+  <button class="on" data-tab="remote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M8 3h8v18H8z"/><path d="M12 8v0M12 12v0"/></svg>Remote</button>
+  <button data-tab="keys"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M3 7h18v10H3zM7 11h1M11 11h1M15 11h1M8 14h8"/></svg>Type</button>
+  <button data-tab="inputs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></svg>Inputs</button>
+  <button data-tab="apps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Apps</button>
+</nav>
+<div class="toast" id="toast"></div>
+<script>
+(() => {
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const KEY = 'pmc-tv-bridge';
+  const st = { tv: false, volume: 30, mute: false, sources: [], apps: [], source: null };
+  let ws = null, up = false, retry = 0, timer = null;
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function addr() {
+    try { const a = localStorage.getItem(KEY); if (a) return a; } catch (e) {}
+    return location.protocol === 'http:' && location.hostname ? `ws://${location.hostname}:8765` : '';
+  }
+  const send = m => { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(m)); return true; } toast('Not linked yet'); return false; };
+  function connect() {
+    clearTimeout(timer);
+    const url = addr();
+    if (!url) return needAddress();
+    try { ws = new WebSocket(url); } catch (e) { return later(); }
+    ws.onopen = () => { up = true; retry = 0; send({ t: 'hello', app: 'remote' }); paint(); };
+    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } recv(m); };
+    ws.onclose = () => { up = false; st.tv = false; paint(); later(); };
+    ws.onerror = () => {};
+  }
+  const later = () => { timer = setTimeout(connect, Math.min(8000, 800 * 2 ** retry++)); };
+  function recv(m) {
+    if (m.t === 'state') {
+      ['tv', 'volume', 'mute', 'source'].forEach(k => { if (m[k] !== undefined) st[k] = m[k]; });
+      if (Array.isArray(m.sources)) st.sources = m.sources; if (Array.isArray(m.apps)) st.apps = m.apps;
+    } else if (m.t === 'volume') { if (typeof m.value === 'number') st.volume = m.value; if (typeof m.mute === 'boolean') st.mute = m.mute; }
+    else if (m.t === 'source') st.source = String(m.id);
+    else if (m.t === 'sources' && Array.isArray(m.list)) st.sources = m.list;
+    else if (m.t === 'apps' && Array.isArray(m.list)) st.apps = m.list;
+    else if (m.t === 'tv') st.tv = !!m.value;
+    paint();
+  }
+  function paint() {
+    const s = $('#stat'); s.classList.toggle('ok', up && st.tv);
+    s.lastElementChild.textContent = !up ? 'Not linked' : st.tv ? 'TV linked' : 'TV not answering';
+    $('#vn').textContent = st.mute ? 'muted' : st.volume; $('#vbar').style.setProperty('--v', st.mute ? 0 : st.volume / 100);
+    $('#mute').textContent = st.mute ? 'Unmute' : 'Mute';
+    $('#inputs').innerHTML = st.sources.length ? st.sources.map(x => `<button class="item${String(x.id) === String(st.source) ? ' on' : ''}" data-src="${esc(x.id)}">${esc(x.name)}<small>${esc(x.label || (x.signal === false ? 'No signal' : ''))}</small></button>`).join('')
+      : `<div class="empty">${up ? 'The TV hasn’t listed its inputs yet.' : 'Not linked to the TV.'}</div>`;
+    $('#apps').innerHTML = st.apps.length ? st.apps.map(a => `<button class="item" data-app="${esc(a.name)}">${a.icon ? `<img alt="" src="${esc(a.icon)}" onerror="this.remove()">` : ''}${esc(a.name)}</button>`).join('')
+      : `<div class="empty">${up ? 'The TV hasn’t listed its apps yet.' : 'Not linked to the TV.'}</div>`;
+  }
+  function needAddress() {
+    $('main').innerHTML = '<div class="setup">This page needs the Pi’s address.<input id="ip" placeholder="192.168.1.50" inputmode="decimal" autocomplete="off"><button class="b" id="go">Link</button></div>';
+    $('#go').onclick = () => { const v = $('#ip').value.trim(); if (!v) return; try { localStorage.setItem(KEY, 'ws://' + v.replace(/^ws:\/\//, '').replace(/:8765$/, '') + ':8765'); } catch (e) {} location.reload(); };
+  }
+  let tt = null;
+  function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 1800); }
+  const buzz = () => { try { navigator.vibrate && navigator.vibrate(12); } catch (e) {} };
+
+  // press and hold repeats (arrows, volume, channels)
+  function action(b) {
+    if (b.dataset.k) return send({ t: 'key', key: b.dataset.k });
+    if (b.dataset.vol) { st.volume = Math.max(0, Math.min(100, st.volume + +b.dataset.vol)); st.mute = false; paint(); return send({ t: 'volume', value: st.volume }); }
+    if (b.dataset.nav) return send({ t: 'nav', to: b.dataset.nav });
+    if (b.dataset.d) return send({ t: 'key', key: 'KEY_' + b.dataset.d });
+    if (b.dataset.p === 'mute') return send({ t: 'mute' });
+    if (b.dataset.p === 'power') return send({ t: 'power' });
+  }
+  let rep = null, rep2 = null;
+  function stop() { clearTimeout(rep); clearInterval(rep2); $$('.dn').forEach(x => x.classList.remove('dn')); }
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest('[data-k],[data-vol],[data-nav],[data-d],[data-p]'); if (!b) return;
+    b.classList.add('dn'); buzz(); action(b);
+    if (b.hasAttribute('data-rep')) { rep = setTimeout(() => { rep2 = setInterval(() => action(b), 110); }, 380); }
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => document.addEventListener(t, stop));
+  document.addEventListener('contextmenu', e => e.preventDefault());
+
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-tab]'); if (t) {
+      $$('nav button').forEach(b => b.classList.toggle('on', b === t)); $$('section').forEach(s => s.classList.toggle('on', s.id === 's-' + t.dataset.tab)); return;
+    }
+    const s = e.target.closest('[data-src]'); if (s) { buzz(); if (send({ t: 'source', id: s.dataset.src, name: (st.sources.find(x => String(x.id) === s.dataset.src) || {}).name || '' })) { st.source = s.dataset.src; paint(); } return; }
+    const a = e.target.closest('[data-app]'); if (a) { buzz(); if (send({ t: 'launch', names: [a.dataset.app], id: a.dataset.app })) toast('Opening ' + a.dataset.app); return; }
+  });
+
+  // typing: every letter goes to the TV as you type; Send presses done
+  const txt = $('#txt');
+  let last = '';
+  txt.addEventListener('input', () => { last = txt.value; send({ t: 'type', value: last }); });
+  const submit = () => { send({ t: 'type', value: txt.value, submit: true }); txt.value = ''; last = ''; };
+  $('#send').addEventListener('click', submit);
+  txt.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+
+  connect();
+})();
+</script>
+</body>
+</html>

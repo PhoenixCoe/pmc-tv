@@ -1,25 +1,28 @@
-/* PMC TV sounds. All generated in code, all low, muffled, soft and short.
-   System sounds (boot, shutdown, rest, wake) are a few low bell notes heard through a warm filter.
-   Interface sounds (move, select, back, digit, wrong) are tiny muted taps. */
+/* PMC TV sounds. All made in code, never recorded: soft rounded chimes in a calm, glassy style,
+   heard through a gentle filter so nothing is sharp. System sounds (boot, shutdown, rest, wake) are a small
+   rising or falling phrase over a warm pad. Interface sounds (move, select, back, digit, wrong) are short taps.
+   They are loud enough to hear across a room without ever being harsh. */
 const PMCSound = (() => {
   let live = null, lastTap = 0, level = 1;   // level: the menu-sound setting; 0 while the TV is muted
-  const SYS_LEVEL = 3.5, UI_LEVEL = 9;
+  const SYS_LEVEL = 5.5, UI_LEVEL = 12, MAKEUP = 1.9;
 
   function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296) * 2 - 1; }
 
   // one chain for everything: a warm low-pass (the muffle) into a small room, then a gentle limiter
   function bus(c) {
     const out = c.createGain(); out.gain.value = level;
-    const comp = c.createDynamicsCompressor(); comp.threshold.value = -8; comp.knee.value = 6; comp.ratio.value = 4; comp.attack.value = .004; comp.release.value = .2;
-    out.connect(comp).connect(c.destination);
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 6; comp.attack.value = .003; comp.release.value = .25;
+    const make = c.createGain(); make.gain.value = MAKEUP;
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .001; lim.release.value = .08;
+    out.connect(comp).connect(make).connect(lim).connect(c.destination);
     const len = Math.floor(c.sampleRate * 1.6), ir = c.createBuffer(2, len, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch), r = rng(7 + ch);
       for (let i = 0; i < len; i++) d[i] = r() * Math.pow(1 - i / len, 4); }
     const rev = c.createConvolver(); rev.buffer = ir;
     const wet = c.createGain(); wet.gain.value = .35; rev.connect(wet).connect(out);
     const lp = f => { const x = c.createBiquadFilter(); x.type = 'lowpass'; x.frequency.value = f; x.Q.value = .5; return x; };
-    const sys = { out: lp(900), rev: lp(900) }, ui = { out: lp(1300), rev: lp(1300) };
-    // loudness: system sounds about 3.5 times, interface taps about 9 times what they were
+    const sys = { out: lp(1500), rev: lp(1200) }, ui = { out: lp(1700), rev: lp(1300) };
+    // loudness: set here, then a makeup gain and a limiter at the end keep it full but never clipped
     const lvl = (g, to) => { const x = c.createGain(); x.gain.value = g; x.connect(to); return x; };
     sys.out.connect(lvl(SYS_LEVEL, out)); sys.rev.connect(lvl(SYS_LEVEL, rev)); ui.out.connect(lvl(UI_LEVEL, out)); ui.rev.connect(lvl(UI_LEVEL, rev));
     return { sys, ui, out };
@@ -32,7 +35,7 @@ const PMCSound = (() => {
     env.gain.exponentialRampToValueAtTime(.0001, at + decay);
     const s = c.createGain(); s.gain.value = send;
     env.connect(b.out); env.connect(s).connect(b.rev);
-    for (const [m, g] of [[1, 1], [2, .1]]) {
+    for (const [m, g] of [[1, 1], [2, .1], [3, .02]]) {
       const o = c.createOscillator(), og = c.createGain();
       o.type = 'sine'; o.frequency.value = f * m; og.gain.value = g;
       o.connect(og).connect(env); o.start(at); o.stop(at + decay + .05);
@@ -50,25 +53,21 @@ const PMCSound = (() => {
     }
   }
 
-  // notes, all in a low register
-  const E2 = 82.41, B2 = 123.47, E3 = 164.81, GS3 = 207.65, B3 = 246.94, E4 = 329.63, GS4 = 415.3, B4 = 493.88;
+  // notes: a calm major pentatonic, mid register, so every sound sits together
+  const E4 = 329.63, D3 = 146.83, A3 = 220, D4 = 293.66, FS4 = 369.99, A4 = 440, B4 = 493.88, D5 = 587.33, E5 = 659.25, FS5 = 739.99, A5 = 880, B5 = 987.77, D6 = 1174.66;
   const RECIPES = {
-    boot(c, b, t) {
-      pad(c, b.sys, [E2, B2, E3], t, 2.4, .02);
-      [[E3, 0], [B3, .16], [GS3, .32], [E4, .5]].forEach(([f, d], i) => bell(c, b.sys, f, t + d, .07 - i * .006, 1.6, i ? .06 : .025));   // first note lands with the ripple
-    },
-    shutdown(c, b, t) {
-      pad(c, b.sys, [E2, B2], t, 1.8, .016);
-      [[E4, 0], [GS3, .16], [B3, .32], [E3, .5]].forEach(([f, d], i) => bell(c, b.sys, f, t + d, .055 - i * .005, 1.3, .08));
-    },
-    rest(c, b, t)  { [[B3, 0], [E3, .16]].forEach(([f, d]) => bell(c, b.sys, f, t + d, .05, 1.1, .06)); },
-    wake(c, b, t)  { [[E3, 0], [B3, .13]].forEach(([f, d]) => bell(c, b.sys, f, t + d, .05, 1, .05)); },
-    // interface taps: very short, very quiet
-    move(c, b, t)   { bell(c, b.ui, B4, t, .022, .09, .004, .25); },
-    digit(c, b, t)  { bell(c, b.ui, GS4, t, .024, .09, .004, .25); },
-    select(c, b, t) { bell(c, b.ui, GS4, t, .03, .16, .006, .3); bell(c, b.ui, B4, t + .055, .03, .2, .006, .3); },
-    back(c, b, t)   { bell(c, b.ui, B4, t, .026, .14, .006, .3); bell(c, b.ui, GS4, t + .055, .026, .18, .006, .3); },
-    wrong(c, b, t)  { bell(c, b.ui, B2 * 2, t, .05, .16, .004, .2); bell(c, b.ui, B2 * 2, t + .12, .05, .2, .004, .2); },
+    // all of it low and round: nothing above the middle of the keyboard
+    boot(c, b, t)     { pad(c, b.sys, [D3, A3], t, 5, .03); bell(c, b.sys, D4, t, .12, 2.6, .12, .8); },          // the first ripple
+    bootend(c, b, t)  { [[D3, 0], [A3, .2], [D4, .4], [FS4, .62]].forEach(([f, d], i) => bell(c, b.sys, f, t + d, .12 - i * .01, 2.6, .12, .8)); },
+    shutdown(c, b, t) { pad(c, b.sys, [D3, A3], t, 2.2, .03); [[D4, 0], [A3, .22], [FS4 / 2, .46], [D3, .72]].forEach(([f, d], i) => bell(c, b.sys, f, t + d, .12 - i * .008, 1.8, .08)); },
+    rest(c, b, t)     { [[D4, 0], [A3, .24], [D3, .5]].forEach(([f, d]) => bell(c, b.sys, f, t + d, .11, 1.5, .08)); },
+    wake(c, b, t)     { [[D3, 0], [A3, .18], [D4, .36]].forEach(([f, d]) => bell(c, b.sys, f, t + d, .11, 1.5, .08)); },
+    // interface taps: short, round and soft, low in the range
+    move(c, b, t)   { bell(c, b.ui, D4, t, .06, .12, .006, .25); },
+    digit(c, b, t)  { bell(c, b.ui, E4, t, .06, .13, .006, .25); },
+    select(c, b, t) { bell(c, b.ui, D4, t, .07, .22, .008, .35); bell(c, b.ui, A4, t + .08, .06, .3, .008, .35); },
+    back(c, b, t)   { bell(c, b.ui, A4, t, .06, .2, .008, .35); bell(c, b.ui, D4, t + .08, .06, .28, .008, .35); },
+    wrong(c, b, t)  { bell(c, b.ui, D3, t, .1, .22, .006, .2); bell(c, b.ui, D3 * .89, t + .14, .1, .28, .006, .2); },
   };
   const TAPS = new Set(['move', 'digit']);
 

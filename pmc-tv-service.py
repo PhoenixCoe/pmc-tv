@@ -299,7 +299,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith('/api/power/') and not local:      # the TV can't turn the Pi off; it turns itself off through the bridge
             return self.reply({'ok': False, 'error': 'local only'}, 403)
         if path == '/api/profiles/unlock':
-            return self.reply({'ok': unlock(body.get('id'), body.get('pin', ''))})
+            ok = unlock(body.get('id'), body.get('pin', ''))
+            wait = max(0, int(attempts.get(body.get('id'), (0, 0))[1] - time.time() + .99)) if not ok else 0
+            return self.reply({'ok': ok, **({'wait': wait} if wait else {})})
         if path == '/api/profiles/create':
             return self.reply(create(body))
         if path == '/api/profiles/update':

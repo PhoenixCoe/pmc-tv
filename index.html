@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PMC TV</title>
 <link rel="stylesheet" href="css/system.css">
+<link rel="stylesheet" href="css/picker.css">
+<link rel="stylesheet" href="css/setup.css">
+<link rel="stylesheet" href="css/keyboard.css">
 <link rel="stylesheet" href="css/home.css">
 </head>
 <body>
@@ -12,50 +15,29 @@
 <div id="home"></div>
 
 <div id="login">
-  <aside class="side">
-    <img class="mk" src="logos/pmc-mark-white.svg" alt="PMC">
-    <div class="who"><h1>Who’s watching?</h1><div class="list"></div></div>
-    <button class="row pwr"><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"><path d="M12 3v8"/><path d="M6.6 6.6a7.5 7.5 0 1 0 10.8 0"/></svg></span><b>Power</b></button>
-  </aside>
-  <section class="stage">
-    <div class="clockw"><div class="time"></div><div class="date"></div></div>
-    <div class="pin">
-      <h3>Enter PIN</h3>
-      <div class="boxes"><i></i><i></i><i></i><i></i></div>
-      <div class="pad"></div>
-    </div>
-  </section>
-</div>
-
-<div id="editor">
-  <aside class="side">
-    <img class="mk" src="logos/pmc-mark-white.svg" alt="PMC">
-    <div class="form">
-      <h1 class="etitle">New profile</h1>
-      <div class="fields">
-        <div class="field f-name" data-f="name"><span class="pfp"></span><span class="val"><span class="txt"></span><i class="caret"></i></span></div>
-        <div class="field f-colour" data-f="colour"><span class="lab">Colour</span><span class="sw"></span></div>
-        <div class="field f-pin" data-f="pin"><span class="lab">PIN</span><span class="val pinval">Off</span></div>
-      </div>
-      <div class="acts">
-        <button class="cta" data-f="save">Save</button>
-        <button class="cta alt" data-f="cancel">Cancel</button>
-        <button class="cta alt del" data-f="delete">Delete</button>
-      </div>
-      <div class="note"></div>
-    </div>
-  </aside>
-  <section class="stage">
-    <div class="time"></div>
-    <div class="panel kb"></div>
-    <div class="panel pin"><h3>New PIN</h3><div class="boxes"><i></i><i></i><i></i><i></i></div><div class="pad"></div></div>
-  </section>
+  <img class="mk" src="logos/pmc-mark-white.svg" alt="PMC">
+  <div class="clockw"><div class="time"></div><div class="date"></div></div>
+  <div class="centre"><h1>Who’s watching?</h1><div class="people"></div></div>
+  <button class="pwr"><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"><path d="M12 3v8"/><path d="M6.6 6.6a7.5 7.5 0 1 0 10.8 0"/></svg></span><b>Power</b></button>
+  <div class="pinov"><div class="pincard">
+    <div class="pinwho"><span class="pfp"></span><b></b></div>
+    <div class="boxes"><i></i><i></i><i></i><i></i></div>
+    <div class="pinmsg"></div>
+    <div class="pad"></div>
+  </div></div>
 </div>
 
 <div id="setup">
   <img class="mk" src="logos/pmc-mark-white.svg" alt="PMC">
   <div class="time"></div>
-  <div class="wide"><div class="say"><div class="txt"></div><div class="acts"></div><div class="note"></div><div class="steps"></div></div><div class="do"></div></div>
+  <div class="panel">
+    <aside class="rail"></aside>
+    <section class="pg">
+      <div class="say"><h1></h1><p class="lead"></p></div>
+      <div class="do"></div>
+      <div class="foot"><div class="acts"></div><div class="note"></div></div>
+    </section>
+  </div>
 </div>
 
 <div id="saver"><div class="clock"><div class="time">00:00</div><div class="date"></div></div></div>
@@ -82,6 +64,7 @@
 <script src="js/bridge.js"></script>
 <script src="js/hls.min.js"></script>
 <script src="js/store.js"></script>
+<script src="js/keyboard.js"></script>
 <script src="js/system.js"></script>
 <script src="js/home.js"></script>
 <script src="js/setup.js"></script>
