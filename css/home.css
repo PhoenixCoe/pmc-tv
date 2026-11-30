@@ -592,7 +592,7 @@ body[data-idle] #home .page{filter:brightness(.62);transition:filter 5s}
 #home .tile.press .face{transform:scale(1.02);filter:none}
 #home .tile.f .nm{display:block}
 /* the profile picture is gone from the rail; switching person lives in Settings > People */
-#home .menu .mi.me{display:none}
+
 /* light on the Pi: nothing that repaints the whole screen */
 #home .page{transition:none}
 body[data-idle] #gl{filter:none}

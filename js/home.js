@@ -1,4 +1,4 @@
-/* PMC TV home, laid out like Roku TV: a menu on the left (you, Home, Live TV, Search, Apps, Coe, Settings),
+/* PMC TV home, laid out like Roku TV: a menu on the left (you, Home, Live TV, Search, Apps, Notifications, Settings),
    and on the right a grid of tiles for Live TV, the TV's inputs and your apps. Live TV is a channel guide,
    Settings is a two-level menu, and Coe and the Browser open on top. Everything works with the D-pad,
    number keys and a keyboard. Focus never wraps round or jumps; everything that moves is transform or opacity. */
@@ -28,8 +28,6 @@ const PMCHome = (() => {
       <button class="mi" data-go="livetv">${I('video')}<span class="t">Live TV</span></button>
       <button class="mi" data-go="search">${I('search')}<span class="t">Search</span></button>
       <button class="mi" data-go="apps">${I('apps')}<span class="t">Apps</span></button>
-      <button class="mi coe" data-go="coe"><img src="logos/coe-star.svg" alt=""><span class="t">Coe</span></button>
-      <button class="mi sw" data-go="switch">${I('users')}<span class="t">Switch person</span></button>
       <button class="mi" data-go="notes">${I('bell')}<span class="t">Notifications</span><i class="badge"></i></button>
       <button class="mi" data-go="settings">${I('gear')}<span class="t">Settings</span></button>
     </aside>
@@ -160,7 +158,7 @@ const PMCHome = (() => {
   function move(dx, dy) {
     if (zone === 'menu') {
       if (dx > 0) { if (!rows.length) return; zone = 'page'; snd('move'); return paint(); }
-      if (dy) { let to = menuF + dy; while (to >= 0 && to < menu.length && (menu[to].dataset.go === 'profile' || (menu[to].dataset.go === 'switch' && !many()) || (kids() && KIDS_HIDE.includes(menu[to].dataset.go)))) to += dy; if (to >= 0 && to < menu.length && to !== menuF) { menuF = to; snd('move'); paint(); } }
+      if (dy) { let to = menuF + dy; while (to >= 0 && to < menu.length && ( (kids() && KIDS_HIDE.includes(menu[to].dataset.go)))) to += dy; if (to >= 0 && to < menu.length && to !== menuF) { menuF = to; snd('move'); paint(); } }
       return;
     }
     if (dx) {
@@ -1255,7 +1253,7 @@ const PMCHome = (() => {
   function navTo(to) {
     if (to === 'quick') return qb.open();
     closeAll();
-    if (to === 'coe') return coe.show();
+    if (to === 'coe') return;
     if (to === 'home') return show('home', { menu: true });
     if (BUILD[to]) { if (to === 'settings') inOpts = false; show(to, { fresh: true }); }
   }
