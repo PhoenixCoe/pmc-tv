@@ -81,7 +81,7 @@ const PMCHome = (() => {
   const SOUNDS = { Off: 0, Low: .45, Medium: 1, High: 1.6 };
   const SAVER = [5, 10, 15, 30, 0], OFF = [15, 30, 60, 0];
   const lkey = () => 'pmc-tv-look-' + (PMCSYS.current()?.id || 'all');
-  function look() { let l = {}; try { l = JSON.parse(localStorage.getItem(lkey())) || {}; } catch (e) {} return { theme: 'Green', bg: 'Plain', sounds: 'Medium', saver: 10, off: 15, size: 'Normal', safe: 'Normal', motion: 'Full', clock: '24 hour', showclock: 'On', kids: 'Off', pop: 'On', devnote: 'On', contrast: 'Normal', names: 'When selected', hints: 'On', inputs: 'On', cols: '6', start: 'Home', ltab: 'Channels', shift: 'On', dim: 'On', ...l }; }
+  function look() { let l = {}; try { l = JSON.parse(localStorage.getItem(lkey())) || {}; } catch (e) {} return { theme: 'Green', bg: 'Moving waves', sounds: 'Medium', saver: 10, off: 15, size: 'Normal', safe: 'Normal', motion: 'Full', clock: '24 hour', showclock: 'On', kids: 'Off', pop: 'On', devnote: 'On', contrast: 'Normal', names: 'When selected', hints: 'On', inputs: 'On', cols: '6', start: 'Home', ltab: 'Channels', shift: 'On', dim: 'On', ...l }; }
   const kidsOf = id => { try { return (JSON.parse(localStorage.getItem('pmc-tv-look-' + id)) || {}).kids === 'On'; } catch (e) { return false; } };
   function setLookFor(id, k, v) { let l = {}; try { l = JSON.parse(localStorage.getItem('pmc-tv-look-' + id)) || {}; } catch (e) {} l[k] = v; try { localStorage.setItem('pmc-tv-look-' + id, JSON.stringify(l)); } catch (e) {} }
   function setLook(k, v) { const l = look(); l[k] = v; try { localStorage.setItem(lkey(), JSON.stringify(l)); } catch (e) {} applyLook(); }
