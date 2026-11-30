@@ -43,7 +43,7 @@
   // the guest leaves nothing behind: its home, history, bookmarks and settings are cleared when anyone else signs in
   function wipeGuest() { try { Object.keys(localStorage).filter(k => k.startsWith('pmc-tv-') && /-guest(-|$)/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
   function remember(p) { if (current && current.id === 'guest' && p.id !== 'guest') wipeGuest(); current = p; api('/profiles/last', { id: p.id }); try { localStorage.setItem('pmc-tv-last', p.id); } catch (e) {} }
-  const needsPicker = () => profiles.length > 1;
+  const needsPicker = () => profiles.length > 0;      // who's watching shows every time the TV starts, even with one account
 
   // picture colours: dots a darker shade on light colours, a lighter shade on dark ones
   function shade(hex, k) { const n = parseInt(hex.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255];

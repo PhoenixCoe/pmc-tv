@@ -1117,7 +1117,7 @@ const PMCHome = (() => {
       const el = menu[menuF], g = el.dataset.go; press(el);
       if (g === 'profile') {
         snd('select');
-        if ((PMCSYS.profiles() || []).length > 1) return PMCSYS.go('login');
+        if ((PMCSYS.profiles() || []).length > 0) return PMCSYS.go('login');
         inOpts = false; cat = Math.max(0, CATS().findIndex(c => c.name === 'People')); return show('settings', { fresh: true });
       }
       if (g === 'switch') { snd('select'); return PMCSYS.go('login'); }
