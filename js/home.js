@@ -29,8 +29,7 @@ const PMCHome = (() => {
       <button class="mi" data-go="search">${I('search')}<span class="t">Search</span></button>
       <button class="mi" data-go="apps">${I('apps')}<span class="t">Apps</span></button>
       <button class="mi coe" data-go="coe"><img src="logos/coe-star.svg" alt=""><span class="t">Coe</span></button>
-      <button class="mi" data-go="settings">${I('gear')}<span class="t">Settings</span></button>
-      <div class="tl"><button class="mi sm" data-tool="mute">${I('volume')}<span class="t">Mute</span></button><button class="mi sm" data-tool="rest">${I('moon')}<span class="t">Rest</span></button><button class="mi sm" data-tool="power">${I('bolt')}<span class="t">Power</span></button></div>
+      <div class="tl"><button class="mi sm" data-go="home">${I('home')}<span class="t">Home</span></button><button class="mi sm" data-go="settings">${I('gear')}<span class="t">Settings</span></button><button class="mi sm" data-tool="mute">${I('volume')}<span class="t">Mute</span></button><button class="mi sm" data-tool="rest">${I('moon')}<span class="t">Rest</span></button><button class="mi sm" data-tool="power">${I('bolt')}<span class="t">Power</span></button></div>
     </aside>
     <div class="top"><span class="link"></span><span class="vol"></span><span class="clock"></span></div>
 
