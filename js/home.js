@@ -219,8 +219,9 @@ const PMCHome = (() => {
       const lastCh = (() => { const r = A.recent().find(x => x.kind === 'channel'); const c = r && (B.state.channels || []).find(x => String(x.number) === String(r.id)); return c || (B.state.channels || []).find(x => x.now); })();
       const liveT = live ? (lastCh && lastCh.now ? chTile(lastCh).replace('class="tile ch"', 'class="tile live ch"') : tile(live).replace('class="tile', 'class="tile live')) : '';
       const addT = kids() ? '' : `<button class="tile add" data-go="apps" data-name="Add apps" data-sub="Choose what is on your home"><span class="face"><span class="lg ic">${I('plus', '30%', 2.4)}</span></span></button>`;
-      const groups = ACATS.slice(2).map(c => [c[1], rest.filter(x => ACAT_OF[x.id] === c[0])]).filter(x => x[1].length);
-      const other = rest.filter(x => !groups.some(g => g[1].includes(x)));
+      const every = A.shown().filter(a => a.id !== 'livetv' && !(kids() && a.id === 'browser'));     // every app is on Home, grouped by type
+      const groups = ACATS.slice(2).map(c => [c[1], every.filter(x => ACAT_OF[x.id] === c[0])]).filter(x => x[1].length);
+      const other = every.filter(x => !groups.some(g => g[1].includes(x)));
       if (other.length) groups.push(['More', other]);
       if (!groups.length) groups.push(['Apps', []]);
       groups[groups.length - 1][1].push(null);

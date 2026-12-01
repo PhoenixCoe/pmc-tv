@@ -673,3 +673,4 @@ body[data-idle] #home .page{filter:none;opacity:.72;transition:opacity 5s}
 #home .tp .tile{height:100%;align-self:stretch}
 #home .tp .tile.tall .face,#home .tp .tile.feat .face{min-height:0}
 #home .tp .tile.f .face{transform:scale(1.025)}
+#home .p-apps .tile .pin{display:none}
