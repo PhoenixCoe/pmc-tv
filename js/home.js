@@ -224,8 +224,31 @@ const PMCHome = (() => {
       if (other.length) groups.push(['More', other]);
       if (!groups.length) groups.push(['Apps', []]);
       groups[groups.length - 1][1].push(null);
-      const cw = A.recent().map(r => r.kind === 'app' ? (A.byId(r.id) && !(kids() && r.id === 'browser') && A.available(A.byId(r.id)) ? tile(A.byId(r.id)) : '') : r.kind === 'channel' ? (() => { const c = (B.state.channels || []).find(q => String(q.number) === String(r.id)); return c ? chTile(c) : ''; })() : r.kind === 'input' ? (() => { const x = (B.state.sources || []).find(q => String(q.id) === String(r.id)); return x ? inTile(devOf(x)) : ''; })() : '').filter(Boolean).slice(0, 6);
-      $('.tiles', root).innerHTML = (cw.length ? `<div class="sec">Continue watching</div><div class="grid aps rec">${cw.join('')}</div>` : '') + `<div class="sec">Quick access</div><div class="grid strip">${liveT}${inputs.map(inTile).join('')}</div>` +
+      // ---- laid out like the 2026 Roku home: Top picks (with a tall feature on the right), Quick access, Shortcuts, then your apps by type
+      const recentApps = A.recent().filter(r => r.kind === 'app').map(r => A.byId(r.id)).filter(a => a && a.id !== 'livetv' && !(kids() && a.id === 'browser') && A.available(a));
+      const onNow = (B.state.channels || []).filter(c => c.now);
+      let picks = [], feat = '', shownInPicks = [];
+      if (onNow.length) {                                  // the TV is linked and has a guide: real programmes
+        const order = [lastCh, ...onNow.filter(c => c !== lastCh)].filter(Boolean);
+        feat = chTile(order[0]).replace('class="tile ch"', 'class="tile ch feat"');
+        picks = order.slice(1, 6).map(chTile);
+        const apps = [...recentApps, ...rest].filter((x, i, l) => l.indexOf(x) === i);
+        const padA = apps.slice(0, 5 - picks.length); shownInPicks = padA; picks = picks.concat(padA.map(tile));
+      } else {                                             // not linked yet: the apps you use, big
+        const pool = [...recentApps, ...rest].filter((a, i, l) => l.indexOf(a) === i);
+        const f = pool[0];
+        if (f) feat = tile(f).replace('class="tile', 'class="tile feat').replace(/<\/span><\/button>$/, `<span class="fx"><small>${recentApps.includes(f) ? 'Carry on with' : 'Open'}</small>${esc(f.name)}</span></span></button>`);
+        shownInPicks = pool.slice(0, 6); picks = pool.slice(1, 6).map(tile);
+      }
+      picks = picks.map((t, i) => t.replace('class="tile', `class="tile pick${i === 0 ? ' tall' : ''}`));
+      const most = [...recentApps, ...rest].filter((x, i, l) => l.indexOf(x) === i && !shownInPicks.includes(x));
+      const qa = [liveT, ...inputs.map(inTile), ...most.slice(0, Math.max(2, 6 - 1 - inputs.length)).map(tile)].filter(Boolean);
+      const SC = [['quick', 'sliders', 'Quick settings'], ['sleep', 'timer', 'Sleep timer'], ['search', 'search', 'Search'], ['apps', 'apps', 'All apps'], ...(kids() ? [] : [['settings', 'gear', 'Settings']]), ['rest', 'moon', 'Rest']];
+      const sc = SC.map(([g, ic, n]) => `<button class="tile sc" data-go="${g}" data-name="${n}" data-sub=""><span class="face"><span class="lg ic">${I(ic, '2.8vh', 2.2)}</span><span class="in">${n}</span></span></button>`).join('');
+      $('.tiles', root).innerHTML =
+        (picks.length || feat ? `<div class="sec">Top picks for you</div><div class="grid tp">${picks.join('')}${feat}</div>` : '') +
+        `<div class="sec">Quick access</div><div class="grid aps qa">${qa.join('')}</div>` +
+        `<div class="sec">Shortcuts</div><div class="grid aps scs">${sc}</div>` +
         groups.map(([n, l]) => `<div class="sec">${esc(n)}</div><div class="grid aps">${l.map(a => a ? tile(a) : addT).join('')}</div>`).join('');
       setRows($$('.tiles .grid', root).flatMap(g => byRows($$('.tile', g))));
     },
@@ -1133,6 +1156,14 @@ const PMCHome = (() => {
     if (el.classList.contains('nrow')) return enterDet(el);
     if (el.classList.contains('acat')) { acat = +el.dataset.ac; inGrid = false; snd('select'); BUILD.apps(); return paint(); }
     if (el.dataset.go === 'apps') { press(el); snd('select'); return show('apps', { fresh: true }); }
+    if (el.dataset.go) {
+      press(el); snd('select'); const g = el.dataset.go;
+      if (g === 'quick') return qb.open();
+      if (g === 'rest') return PMCSYS.rest();
+      if (g === 'sleep') { qb.open(); return; }
+      if (g === 'settings') inOpts = false;
+      return show(g, { fresh: true });
+    }
     if (el.dataset.web) { press(el); snd('select'); return browser.open(el.dataset.web); }
     if (el.dataset.n) return tune(el.dataset.n, el);
     if (el.dataset.s) { press(el); return play(B.state.streams.find(x => x.id === el.dataset.s)); }

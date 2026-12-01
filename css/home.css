@@ -642,3 +642,34 @@ body[data-idle] #home .page{filter:none;opacity:.72;transition:opacity 5s}
 #home .menu .mi.f,#home.inmenu .menu .mi.f:not(.x):not(.y):not(.z){opacity:1}
 #home .mi.on::before,#home:not(.inmenu) .mi.on::before{left:calc(-1.4*var(--v))}
 #home .menu .mi.me{opacity:1}
+/* ===== 2026 Roku home: Top picks with a tall feature on the right, Quick access, Shortcuts ===== */
+#home .tiles .grid.tp{grid-template-columns:.78fr 1fr 1fr 1.32fr;grid-auto-rows:auto;align-items:stretch}
+#home .tp .tile{display:flex;flex-direction:column}
+#home .tp .tile .face{flex:1}
+#home .tp .tile .face::before{padding-top:56.25%}
+#home .tp .tile.tall{grid-column:1;grid-row:1 / span 2}
+#home .tp .tile.feat{grid-column:4;grid-row:1 / span 2}
+#home .tp .tile.tall .face::before,#home .tp .tile.feat .face::before{padding-top:0}
+#home .tp .tile.tall .face,#home .tp .tile.feat .face{height:100%;min-height:calc(30*var(--v))}
+#home .tp .tile.feat .lg.mk svg{width:58%;max-height:42%}
+#home .tp .tile.tall .lg.mk svg{width:70%;max-height:40%}
+#home .tp .tile .nm{display:none}
+#home .tile .fx{position:absolute;left:calc(2*var(--v));right:calc(2*var(--v));bottom:calc(2.2*var(--v));z-index:2;font-family:var(--d);text-transform:uppercase;font-size:calc(3.6*var(--v));line-height:1;color:var(--white);text-align:left}
+#home .tile .fx small{display:block;font-family:var(--t);text-transform:none;font-size:calc(1.9*var(--v));opacity:.8;margin-bottom:calc(.8*var(--v))}
+#home .tp .tile.feat.ch .in{font-size:calc(3.8*var(--v))}
+/* shortcuts: shorter tiles, icon over a label */
+#home .scs .tile .face::before{padding-top:40%}
+#home .scs .tile .face{background:#151515}
+#home .scs .tile .lg{position:absolute;inset:0 0 30% 0;display:grid;place-items:center;padding:0}
+#home .scs .tile .in{position:absolute;left:0;right:0;bottom:calc(1.4*var(--v));text-align:center;font-size:calc(2.2*var(--v))}
+#home .scs .tile .nm{display:none}
+/* the menu: collapsed icons; press Left and it opens with names, like Roku */
+#home.inmenu .menu{width:calc(32*var(--v));background:linear-gradient(90deg,rgba(8,8,8,.97) 80%,rgba(8,8,8,0));align-items:flex-start;padding-left:calc(2.4*var(--v));transition:width .18s var(--x),background-color .18s}
+#home.inmenu .menu .mi,#home.inmenu .menu .mi.me{width:calc(24*var(--v));justify-content:flex-start;padding:0 calc(1.6*var(--v));gap:calc(1.8*var(--v))}
+#home.inmenu .menu .mi .t,#home.inmenu .menu .mi.f .t,#home.inmenu .menu .mi:hover .t{display:block;position:static;transform:none;animation:none;background:none;border:0;box-shadow:none;padding:calc(.4*var(--v)) 0 0;font-size:calc(2.6*var(--v));color:inherit;left:auto;top:auto}
+#home.inmenu .menu .mk{align-self:flex-start;margin-left:calc(1.6*var(--v))}
+#home.inmenu .menu .mi.me .who{display:block;position:static;font-size:calc(2.6*var(--v))}
+#home .tiles .grid.tp{align-items:stretch}
+#home .tp .tile{height:100%;align-self:stretch}
+#home .tp .tile.tall .face,#home .tp .tile.feat .face{min-height:0}
+#home .tp .tile.f .face{transform:scale(1.025)}
