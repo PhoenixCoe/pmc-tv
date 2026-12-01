@@ -635,3 +635,10 @@ body[data-idle] #home .page{filter:none;opacity:.72;transition:opacity 5s}
 #home .bgdim{background:rgba(0,0,0,.3)}
 #home[data-bg="plain"] .bgdim{background:#0c0c0c}
 #home .p-apps:not(.ingrid) .allg .tile{opacity:1}
+/* rail buttons: a proper square to land on, not a sliver around the icon */
+#home .menu .mi,#home.inmenu .menu .mi{width:calc(7.2*var(--v));height:calc(7.2*var(--v));flex:none;padding:0;display:flex;align-items:center;justify-content:center}
+#home .menu .mi svg{width:calc(3.4*var(--v));height:calc(3.4*var(--v))}
+#home .menu .mi.me,#home.inmenu .menu .mi.me{width:calc(7.2*var(--v));height:calc(7.2*var(--v))}
+#home .menu .mi.f,#home.inmenu .menu .mi.f:not(.x):not(.y):not(.z){opacity:1}
+#home .mi.on::before,#home:not(.inmenu) .mi.on::before{left:calc(-1.4*var(--v))}
+#home .menu .mi.me{opacity:1}
