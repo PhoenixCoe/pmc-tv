@@ -322,6 +322,24 @@ def coe_stream(conf, messages, on_text):
     return text
 
 
+def tv_mac(conf):
+    """The TV's network (MAC) address. Newer VIDAA TVs build the pairing login from it.
+    Taken from settings if saved, otherwise read from the Pi's network table after a ping."""
+    if conf.get('tv_mac'):
+        return conf['tv_mac']
+    import subprocess
+    subprocess.run(['ping', '-c', '2', '-W', '1', conf['tv']], capture_output=True)
+    out = subprocess.run(['ip', 'neigh', 'show', conf['tv']], capture_output=True, text=True).stdout
+    m = re.search(r'([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}', out)
+    return m.group(0) if m else ''
+
+
+def vidaa_client(conf, mac):
+    from pyvidaa.client import VidaaTV
+    from pyvidaa.protocol import auth_mode_kwargs
+    return VidaaTV(host=conf['tv'], port=int(conf['port']), mac_address=mac, brand='his', **auth_mode_kwargs('auto'))
+
+
 def vidaa_login(conf, refresh=False):
     """The login a paired TV expects, from the pairing saved by 'bridge.py pair' (the pyvidaa library).
     Newer VIDAA TVs only accept a client they have paired with a PIN, using a token that is renewed every few days.
@@ -334,8 +352,7 @@ def vidaa_login(conf, refresh=False):
     tok = get_token(host=host, port=port)
     if tok and (refresh or tok.get('needs_refresh')) and tok.get('refresh_token'):
         try:                                         # renew the token: the library connects with the refresh token and saves a new one
-            from pyvidaa.cli import create_tv_client
-            tv = create_tv_client(None, host)
+            tv = vidaa_client(conf, conf.get('tv_mac') or tok.get('uuid') or tv_mac(conf))
             if tv.connect(timeout=10):
                 tv.refresh_token()
                 tv.disconnect()
@@ -834,7 +851,7 @@ if __name__ == '__main__':
         if not conf['tv']:
             sys.exit('No TV address yet. Run: python3 ~/pmc-tv/bridge.py setup <TV IP address>')
         try:
-            from pyvidaa.cli import create_tv_client
+            import pyvidaa  # noqa: F401
         except Exception:
             sys.exit('The pairing library is missing. Run:  bash ~/pmc-tv/pmc-tv-update.sh  then try again.')
         if not conf.get('certfile'):
@@ -843,10 +860,25 @@ if __name__ == '__main__':
         cd.mkdir(parents=True, exist_ok=True)
         (cd / 'vidaa_client.pem').write_bytes(Path(conf['certfile']).read_bytes())
         (cd / 'vidaa_client.key').write_bytes(Path(conf['keyfile']).read_bytes())
-        print('Connecting to the TV at %s ...' % conf['tv'])
-        tv = create_tv_client(None, conf['tv'])
-        if not tv.connect(timeout=15):
-            sys.exit('Could not reach the TV. Make sure it is switched on (not in standby), then try again.')
+        os.system('systemctl --user stop pmc-tv-bridge.service >/dev/null 2>&1')   # one connection at a time while pairing
+        mac = tv_mac(conf)
+        if not mac:
+            os.system('systemctl --user start pmc-tv-bridge.service >/dev/null 2>&1')
+            sys.exit('Could not find the TV on the network. Check it is switched on and the address %s is right.' % conf['tv'])
+        print('Connecting to the TV at %s (%s) ...' % (conf['tv'], mac))
+        tv = None
+        for m in (mac.upper(), mac.lower()):         # the login is built from the MAC, and VIDAA is fussy about its letter case
+            t = vidaa_client(conf, m)
+            if t.connect(timeout=15):
+                tv, mac = t, m
+                break
+            t.disconnect()
+        if not tv:
+            os.system('systemctl --user start pmc-tv-bridge.service >/dev/null 2>&1')
+            sys.exit('The TV did not accept the connection. Check the TV is on (not standby), and that the date and time\n'
+                     'are right on both the TV (Settings > System > Time) and the Pi, then try again.')
+        conf['tv_mac'] = mac
+        save_conf(conf)
         tv.start_pairing()
         print()
         print('A 4-digit PIN should now be on the TV screen.')
