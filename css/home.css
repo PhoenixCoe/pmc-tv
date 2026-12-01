@@ -688,3 +688,4 @@ body[data-idle] #home .page{filter:none;opacity:.72;transition:opacity 5s}
 #home .tile .lg.off img{height:auto;width:auto;max-width:74%;max-height:56%;aspect-ratio:auto;border-radius:0;box-shadow:none;object-fit:contain}
 #home .tile .lg.file{position:absolute;inset:0;display:grid;place-items:center;padding:0}
 #home .tile .lg.file img{max-width:72%;max-height:58%;width:auto;height:auto;object-fit:contain;display:block}
+#home .tile .lg.file img{max-height:calc(10*var(--v))}
