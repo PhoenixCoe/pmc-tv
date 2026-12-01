@@ -400,7 +400,8 @@ class TV:
     # MQTT callbacks (these run on paho's thread)
     def _connected(self, client, userdata, flags, rc, *a):
         if rc != 0:
-            log('TV refused the connection, code', rc, '(a newer TV may need the VIDAA app certificate)')
+            why = {4: 'it did not accept the login', 5: 'it did not accept the login (this TV needs pairing)'}.get(rc, 'code %s' % rc)
+            log('The TV refused the connection:', why)
             return
         self.connected = True
         log('connected to the TV')
@@ -724,9 +725,15 @@ def test(conf):
     tv = TV(conf, ev)
     tv.start()
     if not seen.wait(10):
-        print('Could not connect to the TV at %s:%s.' % (conf['tv'], conf['port']))
-        print('Check the IP, that the TV is on, and whether it needs the VIDAA app certificate (certfile/keyfile).')
+        print()
+        print('NOT CONNECTED to the TV at %s:%s.' % (conf['tv'], conf['port']))
+        if not conf.get('certfile'):
+            print('This TV needs a certificate. Run:  python3 ~/pmc-tv/bridge.py keys   then run the test again.')
+        else:
+            print('Check the TV is switched on (not in standby) and the IP address is right.')
         return
+    print()
+    print('CONNECTED to the TV.')
     time.sleep(20)
 
 
@@ -741,6 +748,23 @@ if __name__ == '__main__':
             conf['client_id'] = args[2]
         save_conf(conf)
         print('Saved', CONF)
+        sys.exit(0)
+    if args and args[0] == 'keys':                   # newer Hisense TVs only talk to apps that show the VIDAA remote's certificate
+        import io, zipfile
+        url = 'https://raw.githubusercontent.com/d3nd3/Hisense-mqtt-keyfiles/main/hi_keys.zip'
+        try:
+            data = urllib.request.urlopen(url, timeout=30).read()
+            z = zipfile.ZipFile(io.BytesIO(data))
+        except Exception as e:
+            sys.exit('Could not download the TV certificate (%s). Check the Pi is online and try again.' % e)
+        kd = HOME / 'keys'
+        kd.mkdir(parents=True, exist_ok=True)
+        for n in ('rcm_certchain_pem.cer', 'rcm_pem_privkey.pkcs8'):
+            (kd / n).write_bytes(z.read(n))
+        conf['certfile'] = str(kd / 'rcm_certchain_pem.cer')
+        conf['keyfile'] = str(kd / 'rcm_pem_privkey.pkcs8')
+        save_conf(conf)
+        print('TV certificate saved. Now run:  python3 ~/pmc-tv/bridge.py test')
         sys.exit(0)
     if args and args[0] == 'set':                    # e.g. python3 bridge.py set coe_server https://...
         if len(args) != 3 or args[1] not in DEFAULTS:

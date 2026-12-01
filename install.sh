@@ -64,6 +64,7 @@ WantedBy=timers.target
 UNIT
 
 if [ -n "$TV_IP" ]; then python3 "$APP/bridge.py" setup "$TV_IP"; fi
+python3 "$APP/bridge.py" keys || echo "Could not get the TV certificate now. Later, run: python3 ~/pmc-tv/bridge.py keys"
 
 sudo loginctl enable-linger "$USER"          # keep running with nobody logged in
 systemctl --user daemon-reload
