@@ -306,7 +306,7 @@ const PMCHome = (() => {
     const tabsEl = $('.p-livetv .tabs', root), guide = $('.p-livetv .guide', root), empty = $('.p-livetv .empty', root), hint = $('.p-livetv .hint', root);
     if (!ok || !ch.length) {
       tabsEl.style.display = hint.style.display = guide.style.display = 'none';
-      empty.textContent = ok ? 'Getting the channels' : 'Live TV needs your TV linked. See Settings › TV link.';
+      empty.textContent = ok ? 'Getting the channels' : 'Live TV needs your TV linked. See Settings › Network.';
       return setRows([]);
     }
     tabsEl.style.display = hint.style.display = '';
@@ -353,7 +353,7 @@ const PMCHome = (() => {
     if (a.id === 'livetv') { snd('select'); return show('livetv', { fresh: true }); }
     if (a.id === 'browser') { if (kids()) return snd('wrong'); snd('select'); return browser.open(); }
     if (!B.state.tv && a.web) { snd('select'); A.used({ kind: 'app', id: a.id, name: a.name }); return browser.open(a.web); }
-    if (!B.state.tv) { snd('wrong'); return toast('Your TV isn’t linked yet. See Settings › TV link.'); }
+    if (!B.state.tv) { snd('wrong'); return toast('Your TV isn’t linked yet. See Settings › Network.'); }
     if (a.web && !A.installed(a)) { snd('select'); A.used({ kind: 'app', id: a.id, name: a.name }); return browser.open(a.web); }   // not on this TV: its website opens in PMC TV
     snd('select'); A.used({ kind: 'app', id: a.id, name: a.name });
     await A.open(a);
@@ -658,7 +658,7 @@ const PMCHome = (() => {
       if (busy) return; busy = true; you.textContent = q; ans.textContent = ''; speaker = 'coe'; target = .55;
       talk.push({ role: 'user', content: q });
       try {
-        if (!B.online) throw new Error('Coe needs the Pi bridge. See Settings › TV link.');
+        if (!B.online) throw new Error('Coe needs the Pi bridge. See Settings › Network.');
         const r = await B.coe(talk, t => { words(ans, t); target = .9; });
         if (r.error) throw new Error(r.error);
         words(ans, r.text || ''); talk.push({ role: 'assistant', content: r.text || '' });

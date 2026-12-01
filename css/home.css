@@ -689,3 +689,11 @@ body[data-idle] #home .page{filter:none;opacity:.72;transition:opacity 5s}
 #home .tile .lg.file{position:absolute;inset:0;display:grid;place-items:center;padding:0}
 #home .tile .lg.file img{max-width:72%;max-height:58%;width:auto;height:auto;object-fit:contain;display:block}
 #home .tile .lg.file img{max-height:calc(10*var(--v))}
+/* real logo files: every logo sits in the same box, fitted without stretching */
+#home .tile .lg.file img{width:70%;height:calc(11*var(--v));max-width:none;max-height:none;object-fit:contain}
+/* the opened menu is solid, so page titles never show through it; a soft edge fades into the page */
+#home.inmenu .menu{background:#080808;box-shadow:calc(8*var(--v)) 0 calc(8*var(--v)) calc(2*var(--v)) rgba(8,8,8,.92)}
+/* like Roku: while the menu is open, the page behind it steps back */
+#home .page{transition:opacity .18s}
+#home.inmenu .page{opacity:.3}
+#home.inmenu .empty{opacity:.3}
