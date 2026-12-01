@@ -246,13 +246,15 @@ const PMCHome = (() => {
       const qa = [liveT, ...inputs.map(inTile), ...most.slice(0, Math.max(2, 6 - 1 - inputs.length)).map(tile)].filter(Boolean);
       const SC = [['quick', 'sliders', 'Quick settings'], ['sleep', 'timer', 'Sleep timer'], ['rest', 'moon', 'Rest']];
       const sc = SC.map(([g, ic, n]) => `<button class="tile sc" data-go="${g}" data-name="${n}" data-sub=""><span class="face"><span class="lg ic">${I(ic, '2.8vh', 2.2)}</span><span class="in">${n}</span></span></button>`).join('');
+      // the TV's own tuner is a source like the HDMI inputs: a plain tile, never a programme
+      const tvSrc = live ? `<button class="tile inp tvsrc" data-id="livetv" data-name="TV" data-sub="Live TV"><span class="face"><span class="lg ic">${I('video', '34%', 2.2)}</span><span class="in">TV<small>Live TV</small></span></span></button>` : '';
       // Home, in this order: Sources (most used, at the top), Apps, Games, Shortcuts
       const allApps = A.shown().filter(a => a.id !== 'livetv' && !(kids() && a.id === 'browser'));
       const used = recentApps.filter(a => allApps.includes(a));
       const appsOrdered = [...used, ...allApps.filter(a => !used.includes(a))];
       const games = typeof PMCGames !== 'undefined' ? PMCGames.LIST.map(g => `<button class="tile game" data-game="${g.id}" data-name="${g.name}" data-sub="Game"><span class="face" style="background:#111"><span class="lg mk">${PMCGames.MARKS[g.id]}</span><span class="in gname">${g.name}</span></span><span class="nm">${g.name}</span></button>`).join('') : '';
       $('.tiles', root).innerHTML =
-        `<div class="sec">Sources</div><div class="grid aps srcs">${[liveT, ...inputs.map(inTile)].filter(Boolean).join('')}</div>` +
+        `<div class="sec">Sources</div><div class="grid aps srcs">${[tvSrc, ...inputs.map(inTile)].filter(Boolean).join('')}</div>` +
         `<div class="sec">Apps</div><div class="grid aps">${appsOrdered.map(tile).join('')}</div>` +
         (games ? `<div class="sec">Games</div><div class="grid aps gms">${games}</div>` : '') +
         `<div class="sec">Shortcuts</div><div class="grid aps scs">${sc}</div>`;
