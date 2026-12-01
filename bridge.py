@@ -336,7 +336,8 @@ class TV:
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter('ignore')
-                self.m = mqtt.Client(mqtt.CallbackAPIVersion.VERSION1, client_id=self.id)
+                # paho-mqtt 2 (Raspberry Pi OS Trixie) needs the callback version; paho-mqtt 1 (Bookworm) doesn't have it
+                self.m = mqtt.Client(mqtt.CallbackAPIVersion.VERSION1, client_id=self.id) if hasattr(mqtt, 'CallbackAPIVersion') else mqtt.Client(client_id=self.id)
         except AttributeError:                      # paho-mqtt 1.x
             self.m = mqtt.Client(client_id=self.id)
         self.m.username_pw_set(conf['username'], conf['password'])
