@@ -8,6 +8,9 @@ APP="$HOME/pmc-tv"
 STATE="$HOME/.pmc-tv"
 mkdir -p "$STATE"
 
+# the pairing library newer VIDAA TVs need; installed once, if it is missing
+python3 -c "import pyvidaa" 2>/dev/null || python3 -m pip install --user --break-system-packages -q "git+https://github.com/warrenrees/myhisense-tv@056de73cbee5d5bd2b1596a3ced4050ed93ec494" || echo "Could not install the pairing library. Run: sudo apt install -y git python3-pip python3-yaml  then run this update again."
+
 latest=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest")
 tag=$(printf '%s' "$latest" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')
 url=$(printf '%s' "$latest" | python3 -c 'import json,sys; print(next(a["browser_download_url"] for a in json.load(sys.stdin)["assets"] if a["name"]=="pmc-tv.zip"))')
@@ -30,7 +33,5 @@ chmod +x "$APP"/*.sh "$APP"/pmc-tv-service.py
 echo "$tag" > "$STATE/version"
 echo "Updated PMC TV to $tag"
 
-# the pairing library newer VIDAA TVs need; installed once, if it is missing
-python3 -c "import pyvidaa" 2>/dev/null || python3 -m pip install --user --break-system-packages -q "git+https://github.com/warrenrees/myhisense-tv@056de73cbee5d5bd2b1596a3ced4050ed93ec494" || echo "Could not install the pairing library. Run: sudo apt install -y git python3-pip python3-yaml  then run this update again."
 systemctl --user restart pmc-tv-service.service 2>/dev/null || true
 systemctl --user restart pmc-tv-bridge.service 2>/dev/null || true
