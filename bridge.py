@@ -831,6 +831,7 @@ class Bridge:
         self.guide = Guide(conf.get('guide_nid', 64865))
         self.roles = {}             # connection -> 'os' (the PMC TV page on the TV) or 'remote' (the phone)
         self.shown = {}             # connection -> is its page on screen
+        self.osapps = []            # the apps PMC TV is showing this person, so the phone remote can show and open the same ones
         self.link = {'status': 'wait', 'why': '', 'fix': []}
         self.pairing = None         # the pairing session while the TV is showing a code
         self.pairing_t0 = 0
@@ -1036,7 +1037,7 @@ class Bridge:
         return {'t': 'state', 'tv': t.connected, 'volume': t.volume if t.volume is not None else 30, 'mute': t.mute,
                 'source': t.source, 'power': t.power, 'sources': [tidy_source(s) for s in t.sources],
                 'streams': self.streams, 'apps': [app_info(a) for a in t.apps], 'channels': self.guide.now_next(),
-                'link': self.link, 'os': self.os_front()}
+                'link': self.link, 'os': self.os_front(), 'osapps': self.osapps}
 
     # PMC TV -> TV
     async def handle(self, ws, path=None):
@@ -1154,6 +1155,19 @@ class Bridge:
             return None
         if t == 'type':                                     # text typed on the phone remote: PMC TV puts it in whatever is open
             self.broadcast({'t': 'type', 'value': str(m.get('value', ''))[:200], 'submit': bool(m.get('submit'))})
+            return None
+        if t == 'osapps':                                   # PMC TV says which apps it is showing; the phone remote lists the same ones
+            if ws is not None and self.roles.get(ws) == 'os':
+                keep = ('id', 'name', 'kind', 'bg', 'fg', 'logo', 'fit', 'icon', 'letter')
+                out = []
+                for a in (m.get('list') or [])[:90]:
+                    if not isinstance(a, dict):
+                        continue
+                    o = {k: str(a[k])[:200] for k in keep if a.get(k) is not None}
+                    o['names'] = [str(x)[:60] for x in (a.get('names') or [])[:6]]
+                    out.append(o)
+                self.osapps = out
+                self.broadcast({'t': 'osapps', 'list': out}, 'remote')
             return None
         if t == 'nav':                                      # the remote's Home button: PMC TV's own home, never VIDAA's
             if m.get('to') in ('home', 'livetv', 'search', 'apps', 'settings', 'photos', 'weather', 'radio', 'clock', 'games', 'browser'):

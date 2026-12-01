@@ -8,6 +8,7 @@
     { id: 'display', name: 'Display', icon: 'palette' },
     { id: 'sound', name: 'Sound', icon: 'volume' },
     { id: 'home', name: 'Home', icon: 'home' },
+    { id: 'apps', name: 'Apps', icon: 'apps' },
     { id: 'rest', name: 'Rest', icon: 'rest' },
     { id: 'network', name: 'Network', icon: 'wifi' },
     { id: 'tv', name: 'TV link', icon: 'link' },
@@ -90,6 +91,9 @@
         tgl('Recent apps first', 'recentFirst', 'The last few you opened move to the front'),
         act('Choose apps', 'Show, hide and add apps for ' + (PMC.person ? PMC.person.name : 'you'), () => PMC.go('/manage')),
         act('Reset app order', 'Back to the standard order', async () => { if (await PMC.confirm('Reset app order?', 'Your apps go back to the standard order.', 'Reset')) { PMC.me.set('order', null); PMC.toast('App order reset', { icon: 'check' }); } }, { chev: false }),
+      ],
+      apps: () => [
+        act('Weather place', 'The town or city for the forecast', async () => { await PMC.pickPlace(); }, { chev: false, value: () => (PMC.dev.get('weatherPlace') || {}).name || 'Not set' }),
       ],
       rest: () => [
         pick('Rest after', 'rest', [[0, 'Never'], [5, '5 minutes'], [10, '10 minutes'], [20, '20 minutes'], [30, '30 minutes']], null, 'A moving clock on black, so no picture stays lit'),

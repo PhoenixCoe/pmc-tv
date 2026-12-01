@@ -8,7 +8,10 @@
   PMC.scene('app', (params, el) => {
     const f = PMC.appScenes[params.app];
     if (!f) { el.appendChild(h('div.crash', { text: 'That app is not here. Press Back.' })); return { el, back: PMC.backDefault }; }
-    return f(params, el);
+    const inst = f(params, el) || {};
+    el.appendChild(PMC.rail(null));
+    const d0 = inst.destroy; inst.destroy = () => { d0 && d0.call(inst); };
+    return inst;
   });
 
   // the header every app has: a name on the left, a clock on the right
@@ -73,20 +76,20 @@
     function showStart() {
       token++; cur = null; PMC.clear(body); addr.querySelector('b').textContent = 'Search or type an address'; bm.classList.remove('on');
       const s1 = h('section.sec'); s1.appendChild(h('h2', { text: 'Bookmarks' }));
-      const g = h('div.agrid');
+      const g = h('div.bmgrid');
       marks().forEach(m => {
-        const t = PMC.f(h('button.tile', { data: { key: 'm' + m.url } }, PMC.apps.art({ bg: m.colour, fg: PMC.lum(m.colour) > .62 ? '#171717' : '#FAFAF7', letter: m.name[0].toUpperCase() }), h('span.lbl', { text: m.name })),
-          { ok: () => load({ url: m.url }), opt: async () => { const i = await PMC.menu({ title: m.name, items: [{ label: 'Open the full site', icon: 'globe' }, { label: 'Remove bookmark', icon: 'trash', danger: true }] }); if (i === 0) PMC.browser.open(m.url); if (i === 1) { PMC.me.set('bookmarks', marks().filter(x => x.url !== m.url)); showStart(); } } });
-        g.appendChild(t);
+        const ink = PMC.lum(m.colour) > .62 ? '#171717' : '#FAFAF7';
+        g.appendChild(PMC.f(h('button.bmk', { data: { key: 'm' + m.url } }, h('span.bmi', { style: 'background:' + m.colour + ';color:' + ink, text: m.name[0].toUpperCase() }), h('span.bmx', h('b', { text: m.name }), h('small', { text: host(m.url) }))),
+          { ok: () => load({ url: m.url }), opt: async () => { const i = await PMC.menu({ title: m.name, items: [{ label: 'Open the full site', icon: 'globe' }, { label: 'Remove bookmark', icon: 'trash', danger: true }] }); if (i === 0) PMC.browser.open(m.url); if (i === 1) { PMC.me.set('bookmarks', marks().filter(x => x.url !== m.url)); showStart(); } } }));
       });
       s1.appendChild(g); body.appendChild(s1);
       const hs = PMC.me.get('history', []) || [];
       if (hs.length) {
         const s2 = h('section.sec'); s2.appendChild(h('h2', { text: 'Recent' }));
-        const l = h('div.rlist'); hs.slice(0, 6).forEach(x => l.appendChild(PMC.f(h('button.ritem', { data: { key: 'h' + x.url } }, h('b', { text: x.title || host(x.url) }), h('small', { text: host(x.url) })), { ok: () => load({ url: x.url }) })));
+        const l = h('div.rlist.two'); hs.slice(0, 6).forEach(x => l.appendChild(PMC.f(h('button.ritem', { data: { key: 'h' + x.url } }, h('b', { text: x.title || host(x.url) }), h('small', { text: host(x.url) })), { ok: () => load({ url: x.url }) })));
         s2.appendChild(l); body.appendChild(s2);
       }
-      PMC.focus.set(PMC.$('.tile', body) || addr, { quiet: true, instant: true });
+      PMC.focus.set(PMC.$('.bmk', body) || addr, { quiet: true, instant: true });
       if (params.q || /[?&]q=/.test(PMC.path)) { const q = decodeURIComponent((/[?&]q=([^&]*)/.exec(PMC.path) || [])[1] || ''); if (q) load({ q }); }
     }
 

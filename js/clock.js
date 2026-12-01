@@ -45,7 +45,7 @@
   // ---- the app ---------------------------------------------------------------------------------------------------------------------------
   PMC.appScene('clock', (params, el) => {
     const head = PMC.appHead('Clock', 'clock');
-    const tabs = h('div.chips'), body = h('div.abody', { 'data-scroll': 'v' });
+    const tabs = h('div.chips.cdock'), body = h('div.abody', { 'data-scroll': 'v' });
     el.appendChild(h('div.app.clockapp', head, tabs, body));
     const TABS = [['time', 'Clock'], ['alarms', 'Alarms'], ['timer', 'Timer'], ['sw', 'Stopwatch']];
     let tab = 'time', iv = null, sw = { run: false, at: 0, base: 0, laps: [] };
@@ -87,25 +87,26 @@
       body.appendChild(g); PMC.focus.set(PMC.$('.alarm', body) || PMC.$('.addrow', body), { quiet: true, instant: true });
     }
     function drawTimer() {
-      const readout = h('div.tread'), wrap = h('div.timer', readout);
-      const paint = () => { const l = E.timerLeft(); readout.textContent = l ? fmtMS(l) : '0:00'; readout.classList.toggle('run', !!l); };
+      const readout = h('div.tread'), wrap = h('div.timer');
+      const paint = () => { const l = E.timerLeft(); readout.textContent = l ? fmtMS(l) : '0:00'; readout.classList.toggle('run', !!l); cancel.style.display = l ? '' : 'none'; };
       const presets = h('div.tpre');
       [1, 5, 10, 15, 30, 60].forEach(m => presets.appendChild(PMC.f(h('button.opt', { text: m === 60 ? '1 hour' : m + ' min', data: { key: 'p' + m } }), { ok: () => { E.setTimer(m * 60000); paint(); PMC.toast('Timer started', { icon: 'timer' }); } })));
       presets.appendChild(PMC.f(h('button.opt', { text: 'Other', data: { key: 'pc' } }), { ok: async () => { const v = await PMC.ask({ kind: 'num', max: 3, title: 'Minutes', hint: 'How many minutes?', done: 'Start' }); if (v && +v > 0) { E.setTimer(+v * 60000); paint(); } } }));
-      wrap.appendChild(presets);
-      wrap.appendChild(PMC.f(h('button.btn', { text: 'Cancel timer', data: { key: 'cancel' } }), { ok: () => { E.setTimer(0); paint(); } }));
+      const cancel = PMC.f(h('button.btn', { text: 'Cancel timer', data: { key: 'cancel' } }), { ok: () => { E.setTimer(0); paint(); PMC.focus.set(PMC.$('.opt', wrap), { quiet: true }); } });
+      const left = h('div.tl', readout, cancel);
+      wrap.append(left, presets);
       body.appendChild(wrap); paint(); iv = setInterval(paint, 250);
       PMC.focus.set(PMC.$('.opt', wrap), { quiet: true, instant: true });
     }
     function drawSW() {
-      const readout = h('div.tread', { text: '00:00.00' }), laps = h('ol.laps'), wrap = h('div.timer', readout);
+      const readout = h('div.tread', { text: '00:00.00' }), laps = h('ol.laps'), wrap = h('div.timer.swm');
       const ms = () => sw.base + (sw.run ? performance.now() - sw.at : 0);
       const paint = () => { readout.textContent = fmtSW(ms()); readout.classList.toggle('run', sw.run); };
       const go = PMC.f(h('button.btn.pri', { text: sw.run ? 'Stop' : 'Start', data: { key: 'go' } }), { ok: () => { if (sw.run) { sw.base = ms(); sw.run = false; } else { sw.at = performance.now(); sw.run = true; } go.textContent = sw.run ? 'Stop' : 'Start'; paint(); } });
       const lap = PMC.f(h('button.btn', { text: 'Lap', data: { key: 'lap' } }), { ok: () => { if (!sw.run) return; sw.laps.unshift(ms()); drawLaps(); } });
       const reset = PMC.f(h('button.btn', { text: 'Reset', data: { key: 'reset' } }), { ok: () => { sw = { run: false, at: 0, base: 0, laps: [] }; go.textContent = 'Start'; drawLaps(); paint(); } });
       const drawLaps = () => { PMC.clear(laps); sw.laps.slice(0, 8).forEach((l, i) => laps.appendChild(h('li', h('small', { text: 'Lap ' + (sw.laps.length - i) }), h('b', { text: fmtSW(l) })))); };
-      wrap.appendChild(h('div.pacts', go, lap, reset)); wrap.appendChild(laps); body.appendChild(wrap); paint(); drawLaps(); iv = setInterval(paint, 50);
+      wrap.append(h('div.tl', readout, h('div.pacts', go, lap, reset)), laps); body.appendChild(wrap); paint(); drawLaps(); iv = setInterval(paint, 50);
       PMC.focus.set(go, { quiet: true, instant: true });
     }
 

@@ -22,6 +22,19 @@
     return rail;
   };
 
+
+  // an icon for a source, from what it is called
+  function srcIcon(x) {
+    const n = String(x.name || '').toLowerCase(), t = n + ' ' + String(x.label || '').toLowerCase();
+    if (/^(tv|antenna|tuner|freeview)$/.test(n)) return 'tv';
+    if (/playstation|\bps[2-5]\b|xbox|switch|nintendo|console|\bgame/.test(t)) return 'gamepad';
+    if (/\bsky\b|virgin|cable|set.?top|youview|tivo|\bbox\b/.test(t)) return 'settop';
+    if (/fire|roku|chromecast|stick|apple tv|google tv|shield/.test(t)) return 'stick';
+    if (/blu|dvd|disc/.test(t)) return 'disc';
+    if (/laptop|\bpc\b|computer|\bmac\b|desktop/.test(t)) return 'laptop';
+    return 'input';
+  }
+
   // tile for an app, a game or a source
   function tile(a, o) {
     const t = PMC.f(h('button.tile' + (o && o.cls ? '.' + o.cls : ''), { data: { key: a.id } }, A.art(a), h('span.lbl', { text: a.name })), { ok: () => o.open(a), opt: o.opt ? () => o.opt(a, t) : null });
@@ -32,7 +45,7 @@
     const B = PMC.bridge, page = h('div.page', { 'data-scroll': 'v' }), strip = statusStrip();
     const rail = PMC.rail('home');
     const body = h('div.hbody', page);
-    el.appendChild(h('div.home', rail, body, strip.el));
+    el.appendChild(h('div.home', h('span.hlogo', h('img', { src: '/logos/pmc-mark-white.svg', alt: 'PMC' }), h('b', { text: 'TV' })), rail, body, strip.el));
     let moving = null, offs = [];
 
     function section(title, cls) { const s = h('section.sec' + (cls ? '.' + cls : '')); s.appendChild(h('h2', { text: title })); return s; }
@@ -46,10 +59,27 @@
           h('small', { text: st.online ? 'Inputs show here once the TV is linked' : 'Settings › TV link shows what to do' }))), { ok: () => PMC.go('/settings/tv') });
         g.appendChild(t);
       } else st.sources.forEach(x => {
-        const on = String(st.source) === String(x.id), tv = /tv|antenna|tuner/i.test(x.name);
-        g.appendChild(PMC.f(h('button.tile.srcn' + (on ? '.on' : ''), { data: { key: 's' + x.id } }, h('span.sic', { html: PMC.icon(tv ? 'tv' : 'input') }),
+        const on = String(st.source) === String(x.id);
+        g.appendChild(PMC.f(h('button.tile.srcn' + (on ? '.on' : ''), { data: { key: 's' + x.id } }, h('span.sic', { html: PMC.icon(srcIcon(x)) }),
           h('span.stx', h('b', { text: x.name }), h('small', { text: on ? 'Now showing' : (x.label || (x.signal === false ? 'No signal' : '')) }))),
           { ok: () => { B.setSource(x); PMC.toast('Switching to ' + (x.label || x.name), { icon: 'input' }); } }));
+      });
+      s.appendChild(g); return s;
+    }
+
+
+    // ---- On now: what the TV's channels are showing
+    function onNow() {
+      const chs = (B.state.channels || []).filter(c => c.now);
+      if (!chs.length) return null;
+      const fav = PMC.me.get('chfav', []) || [], t = Date.now() / 1000;
+      const list = chs.slice().sort((a, b) => (fav.indexOf(b.number) >= 0) - (fav.indexOf(a.number) >= 0) || a.number - b.number).slice(0, PMC.dev.get('tile') + 1);
+      const s = section('On now'), g = h('div.agrid');
+      list.forEach(c => {
+        const n = c.now, pct = PMC.clamp((t - n.start) / (n.end - n.start), 0, 1) * 100;
+        const art = h('span.art', n.image ? h('img.pthumb', { src: n.image, alt: '' }) : h('span.bl', { text: String(c.number) }), h('span.nbar', h('i', { style: 'width:' + pct + '%' })));
+        g.appendChild(PMC.f(h('button.tile.nowt', { data: { key: 'n' + c.number } }, art, h('span.lbl', { text: n.title }), h('span.sub', { text: c.number + '  ' + c.name })),
+          { ok: () => { if (B.state.tv) { B.channel(c.number); PMC.toast('Tuning to ' + c.name, { icon: 'tv', ms: 4000 }); } else PMC.go('/apps/live'); } }));
       });
       s.appendChild(g); return s;
     }
@@ -85,7 +115,7 @@
       const key = keep && PMC.focus.cur && PMC.focus.cur.dataset ? PMC.focus.cur.dataset.key : (PMC.homeFocus || null);
       const top = page.scrollTop;
       PMC.clear(page);
-      [sources(), appsGrid(), games(), shortcuts()].forEach(s => s && page.appendChild(s));
+      [sources(), onNow(), appsGrid(), games(), shortcuts()].forEach(s => s && page.appendChild(s));
       page.scrollTop = top;
       const t = key && PMC.$('[data-key="' + key + '"]', page);
       if (keep) { if (t) PMC.focus.set(t, { quiet: true, instant: true }); else PMC.focus.first(page); }
@@ -116,7 +146,7 @@
 
     // ---- first paint, and keeping it current
     render();
-    offs.push(B.on('sources', () => render(true)), B.on('status', () => { render(true); strip.paint(); }), B.on('apps', () => render(true)));
+    offs.push(B.on('sources', () => render(true)), B.on('channels', () => { if (!PMC.layers.count) render(true); }), B.on('status', () => { render(true); strip.paint(); }), B.on('apps', () => render(true)));
     offs.push(PMC.on('pref', e => { if (/^(sec|recentFirst)/.test(e.key)) render(true); }));
     offs.push(PMC.on('focus', t => { if (page.contains(t) && t.dataset.key) PMC.homeFocus = t.dataset.key; }));
     const want = PMC.homeFocus && PMC.$('[data-key="' + PMC.homeFocus + '"]', page);
@@ -127,7 +157,7 @@
       key(k) {
         const F = PMC.focus, cur = F.cur;
         if (moving && cur && page.contains(cur)) {
-          const d = { left: -1, right: 1, up: -5, down: 5 }[k];
+          const cols = +PMC.dev.get('tile') + 1, d = { left: -1, right: 1, up: -cols, down: cols }[k];
           if (d) { if (A.move(moving, d)) { const id = moving; render(false); const t = PMC.$('[data-key="' + id + '"]', page); if (t) { t.classList.add('moving'); F.set(t, { quiet: true }); } PMC.snd('move'); } return true; }
           if (k === 'back') { stopMove(); return true; }
           return false;
@@ -147,13 +177,11 @@
 
   // the top-right strip: how the link stands, the volume and the time. Press it for quick settings.
   function statusStrip() {
-    const dot = h('i.dot'), lk = h('span.lk'), vol = h('span.vl'), time = h('span.tm');
-    const btn = PMC.f(h('button.strip', h('span.sl', dot, lk), vol, time), { ok: () => PMC.overlays.quick() });
+    const vol = h('span.vl'), time = h('span.tm');
+    const btn = PMC.f(h('button.strip', vol, time), { ok: () => PMC.overlays.quick() });
     const el = h('div.stripw', btn);
     const paint = () => {
       const s = PMC.bridge.state, n = PMC.now();
-      dot.className = 'dot ' + (s.tv ? 'ok' : s.online ? 'mid' : 'bad');
-      lk.textContent = s.tv ? 'TV linked' : s.online ? 'TV not linked' : 'No bridge';
       vol.innerHTML = s.tv && s.volume != null ? PMC.icon(s.mute ? 'mute' : 'volume') + '<b>' + (s.mute ? '' : s.volume) + '</b>' : '';
       time.textContent = n.time + (n.ap ? ' ' + n.ap : '');
     };

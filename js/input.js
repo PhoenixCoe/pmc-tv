@@ -185,16 +185,17 @@
     root = root || (top && top.el) || document.body;
     const cur = F.cur;
     if (!cur || !root.contains(cur) || !usable(cur)) return !!F.first(root);
-    const c = rectOf(cur);
+    const c = rectOf(cur), inRail = !!cur.closest('.rail');
     let best = null, bs = Infinity;
     F.all(root).forEach(el => {
       if (el === cur) return;
+      if (!inRail && (dir === 'up' || dir === 'down') && el.closest('.rail')) return;   // the sidebar is reached with Left, never by running off the bottom
       const r = rectOf(el);
       let prim, sec, off;
-      if (dir === 'right') { if (r.cx <= c.cx + 2) return; prim = Math.max(0, r.l - c.r); sec = r.t > c.b ? r.t - c.b : c.t > r.b ? c.t - r.b : 0; off = Math.abs(r.cy - c.cy); }
-      else if (dir === 'left') { if (r.cx >= c.cx - 2) return; prim = Math.max(0, c.l - r.r); sec = r.t > c.b ? r.t - c.b : c.t > r.b ? c.t - r.b : 0; off = Math.abs(r.cy - c.cy); }
-      else if (dir === 'down') { if (r.cy <= c.cy + 2) return; prim = Math.max(0, r.t - c.b); sec = r.l > c.r ? r.l - c.r : c.l > r.r ? c.l - r.r : 0; off = Math.abs(r.cx - c.cx); }
-      else { if (r.cy >= c.cy - 2) return; prim = Math.max(0, c.t - r.b); sec = r.l > c.r ? r.l - c.r : c.l > r.r ? c.l - r.r : 0; off = Math.abs(r.cx - c.cx); }
+      if (dir === 'right') { if (r.cx <= c.cx + Math.max(2, Math.min(c.w, r.w) * .4)) return; prim = Math.max(0, r.l - c.r); sec = r.t > c.b ? r.t - c.b : c.t > r.b ? c.t - r.b : 0; off = Math.abs(r.cy - c.cy); }
+      else if (dir === 'left') { if (r.cx >= c.cx - Math.max(2, Math.min(c.w, r.w) * .4)) return; prim = Math.max(0, c.l - r.r); sec = r.t > c.b ? r.t - c.b : c.t > r.b ? c.t - r.b : 0; off = Math.abs(r.cy - c.cy); }
+      else if (dir === 'down') { if (r.cy <= c.cy + Math.max(2, Math.min(c.h, r.h) * .4)) return; prim = Math.max(0, r.t - c.b); sec = r.l > c.r ? r.l - c.r : c.l > r.r ? c.l - r.r : 0; off = Math.abs(r.cx - c.cx); }
+      else { if (r.cy >= c.cy - Math.max(2, Math.min(c.h, r.h) * .4)) return; prim = Math.max(0, c.t - r.b); sec = r.l > c.r ? r.l - c.r : c.l > r.r ? c.l - r.r : 0; off = Math.abs(r.cx - c.cx); }
       const score = prim + sec * 4 + off * .6;
       if (score < bs) { bs = score; best = el; }
     });

@@ -19,15 +19,15 @@ body{height:100%;background:#000;color:var(--white);font-family:var(--t);font-si
 button,input{font:inherit;color:inherit}
 button{all:unset;box-sizing:border-box;cursor:pointer;font-family:var(--t)}
 h1,h2{font-family:var(--d);font-weight:400;text-transform:uppercase;letter-spacing:.04em;line-height:.95}
-.ic{width:1.7rem;height:1.7rem;display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:square;stroke-linejoin:miter}
+.ic{width:1.7rem;height:1.7rem;display:block}
+[data-ic]{display:flex;align-items:center;justify-content:center}.flip .ic{transform:scaleX(-1)}
 .app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 0}
 
 /* top bar */
 .top{display:flex;align-items:center;gap:.7rem;height:3.4rem;padding:0 1rem;flex:none}
 .top h1{font-size:1.7rem;margin-right:auto;padding-top:.15rem}
-.chip{display:flex;align-items:center;gap:.5rem;height:2.2rem;padding:.1rem .8rem 0;border:.13rem solid var(--line);font-size:.8rem;text-transform:uppercase;letter-spacing:.05em}
-.chip i{width:.6rem;height:.6rem;background:var(--dim)}
-.chip.ok i{background:var(--ok)}.chip.bad i{background:var(--red)}.chip.mid i{background:var(--warn)}
+.chip{display:flex;align-items:center;height:2.2rem;padding:.1rem .8rem 0;border:.13rem solid var(--line);font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--dim)}
+.chip.ok{border-color:var(--ok);color:var(--ok)}.chip.bad{border-color:var(--red);color:var(--red)}.chip.mid{border-color:var(--warn);color:var(--warn)}
 .where{padding:0 1rem .5rem;font-size:.78rem;color:var(--dim);flex:none;min-height:1.3rem}
 
 /* views */
@@ -69,6 +69,28 @@ h1,h2{font-family:var(--d);font-weight:400;text-transform:uppercase;letter-spaci
 .item.p small{color:#4a4a44}
 .empty{padding:1.6rem 0;color:var(--dim);font-size:.95rem}
 
+/* the ask bar and the app tiles */
+.ask{position:relative;margin-top:.2rem}
+.ask [data-ic]{position:absolute;left:1rem;top:50%;margin-top:-.2rem;transform:translateY(-50%);color:var(--dim);pointer-events:none}
+.ask .field{padding-left:3.2rem}
+.said{min-height:1.4rem;margin:.55rem 0 0;font-size:.82rem;color:var(--accent-lite,#8fd3ae)}
+.hits{display:grid;gap:.5rem;margin-top:.5rem}
+.hit{display:flex;align-items:center;gap:.8rem;min-height:3.6rem;padding:.2rem 1rem 0;background:var(--ink2);border:.13rem solid var(--line);transition:transform .09s cubic-bezier(.16,1,.3,1),box-shadow .09s cubic-bezier(.16,1,.3,1),background-color .08s,color .08s}
+.hit:first-child{border-color:var(--accent);box-shadow:inset .3rem 0 0 var(--accent)}
+.hit b{font-weight:400;font-size:1rem}.hit small{display:block;color:var(--dim);font-size:.72rem}.hit .tx{flex:1;min-width:0}
+.hit.p{background:var(--white);color:var(--ink);border-color:var(--white);transform:translate(-.2rem,-.2rem);box-shadow:.35rem .35rem 0 var(--accent)}.hit.p small{color:#4a4a44}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem .6rem;margin-top:.2rem}
+.tile{display:block;min-width:0}
+.tile .art{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:16/10;overflow:hidden;transition:transform .09s cubic-bezier(.16,1,.3,1),box-shadow .09s cubic-bezier(.16,1,.3,1)}
+.tile .art img{display:block;object-fit:contain;pointer-events:none}.tile .art img.w{width:74%;max-height:70%}.tile .art img.h{height:58%;max-width:70%}
+.tile .art .ic{width:2.2rem;height:2.2rem}
+.tile .art b{font-family:var(--d);font-weight:400;font-size:2rem}
+.tile small{display:block;margin-top:.35rem;font-size:.72rem;color:#cfcfc8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.appart{display:flex;align-items:center;justify-content:center;width:100%;height:100%}.appart svg{height:80%;width:auto;display:block}
+.tile.mini{flex:none;width:4.6rem}.tile.mini .art{aspect-ratio:16/10}.tile.mini .art .ic{width:1.5rem;height:1.5rem}.tile.mini .art b{font-size:1.3rem}
+.tile.p .art{transform:translate(-.25rem,-.25rem);box-shadow:.4rem .4rem 0 var(--accent)}
+.view h3{margin:1.1rem 0 .6rem;font-family:var(--d);font-weight:400;text-transform:uppercase;font-size:1.15rem;letter-spacing:.06em;color:var(--dim)}
+
 /* typing */
 .field{width:100%;min-height:3.8rem;padding:.9rem 1rem .6rem;background:#000;border:.13rem solid var(--white);outline:none;font-size:1.15rem;border-radius:0;-webkit-appearance:none}
 .field:focus{box-shadow:.3rem .3rem 0 var(--accent)}
@@ -87,38 +109,38 @@ h1,h2{font-family:var(--d);font-weight:400;text-transform:uppercase;letter-spaci
 </head>
 <body>
 <div class="app">
-  <div class="top"><h1>PMC TV</h1><button class="chip" id="chip"><i></i><span id="chipt">Connecting</span></button></div>
+  <div class="top"><h1>PMC TV</h1><button class="chip" id="chip"><span id="chipt">Connecting</span></button></div>
   <div class="where" id="where"></div>
   <div id="notice"></div>
   <div class="views">
     <section class="view on" id="v-keys">
       <div class="pad" id="pad">
-        <span class="x"></span><button class="k" data-k="up" data-rep aria-label="Up"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M5 11l7-7 7 7"/></svg></button><span class="x"></span>
-        <button class="k" data-k="left" data-rep aria-label="Left"><svg class="ic" viewBox="0 0 24 24"><path d="M19 12H5M11 5l-7 7 7 7"/></svg></button>
+        <span class="x"></span><button class="k" data-k="up" data-rep aria-label="Up"><span data-ic="up"></span></button><span class="x"></span>
+        <button class="k" data-k="left" data-rep aria-label="Left"><span data-ic="chevron" class="flip"></span></button>
         <button class="k ok" data-k="ok">OK</button>
-        <button class="k" data-k="right" data-rep aria-label="Right"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 5l7 7-7 7"/></svg></button>
-        <span class="x"></span><button class="k" data-k="down" data-rep aria-label="Down"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 13l7 7 7-7"/></svg></button><span class="x"></span>
+        <button class="k" data-k="right" data-rep aria-label="Right"><span data-ic="chevron"></span></button>
+        <span class="x"></span><button class="k" data-k="down" data-rep aria-label="Down"><span data-ic="down"></span></button><span class="x"></span>
       </div>
       <div class="row r4">
-        <button class="k col" data-k="back"><svg class="ic" viewBox="0 0 24 24"><path d="M9 6L3 12l6 6M3 12h12a6 6 0 0 1 6 6"/></svg><small>Back</small></button>
-        <button class="k col" data-k="home"><svg class="ic" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg><small>Home</small></button>
-        <button class="k col" data-k="options"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v.01M12 12v.01M12 19v.01" stroke-width="4"/></svg><small>Options</small></button>
-        <button class="k col" data-k="quick"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><small>Menu</small></button>
+        <button class="k col" data-k="back"><span data-ic="back"></span><small>Back</small></button>
+        <button class="k col" data-k="home"><span data-ic="home"></span><small>Home</small></button>
+        <button class="k col" data-k="options"><span data-ic="more"></span><small>Options</small></button>
+        <button class="k col" data-k="quick"><span data-ic="menu"></span><small>Menu</small></button>
       </div>
       <div class="vol">
-        <button class="k" id="vdn" aria-label="Volume down"><svg class="ic" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 12h5"/></svg></button>
+        <button class="k" id="vdn" aria-label="Volume down"><span data-ic="minus"></span></button>
         <div class="num" id="vnum">--</div>
-        <button class="k" id="vup" aria-label="Volume up"><svg class="ic" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 12h5M18.5 9.5v5"/></svg></button>
-        <button class="k" id="vmute" aria-label="Mute"><svg class="ic" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 8l5 8M21 8l-5 8" id="mutep"/></svg></button>
+        <button class="k" id="vup" aria-label="Volume up"><span data-ic="plus"></span></button>
+        <button class="k" id="vmute" aria-label="Mute"><span data-ic="mute"></span></button>
       </div>
       <div class="row r3">
-        <button class="k col" data-k="play"><svg class="ic" viewBox="0 0 24 24"><path d="M7 4l12 8-12 8z"/></svg><small>Play / pause</small></button>
-        <button class="k col" data-k="rw"><svg class="ic" viewBox="0 0 24 24"><path d="M12 6l-8 6 8 6zM21 6l-8 6 8 6z"/></svg><small>Rewind</small></button>
-        <button class="k col" data-k="ff"><svg class="ic" viewBox="0 0 24 24"><path d="M12 6l8 6-8 6zM3 6l8 6-8 6z"/></svg><small>Forward</small></button>
+        <button class="k col" data-k="play"><span data-ic="play"></span><small>Play / pause</small></button>
+        <button class="k col" data-k="rw"><span data-ic="rewind"></span><small>Rewind</small></button>
+        <button class="k col" data-k="ff"><span data-ic="fast"></span><small>Forward</small></button>
       </div>
       <div class="row r2">
-        <button class="k col power" id="rest"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v9M6.3 6.7a8 8 0 1 0 11.4 0"/></svg><small>Rest TV</small></button>
-        <button class="k col" id="wake"><svg class="ic" viewBox="0 0 24 24"><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg><small>Wake TV</small></button>
+        <button class="k col power" id="rest"><span data-ic="moon"></span><small>Rest TV</small></button>
+        <button class="k col" id="wake"><span data-ic="sun"></span><small>Wake TV</small></button>
       </div>
     </section>
 
@@ -132,9 +154,10 @@ h1,h2{font-family:var(--d);font-weight:400;text-transform:uppercase;letter-spaci
     <section class="view" id="v-inputs"><h2>Inputs</h2><div class="list" id="inputs"></div></section>
 
     <section class="view" id="v-apps">
-      <h2>On PMC TV</h2>
-      <div class="row r3" id="nav" style="margin-top:0"></div>
-      <h2>TV apps</h2><div class="list" id="apps"></div>
+      <div class="ask"><span data-ic="search"></span><input class="field" id="ask" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" placeholder="Find an app, input or action"></div>
+      <div class="said" id="said"></div>
+      <div class="hits" id="hits"></div>
+      <div id="shelf"></div>
     </section>
 
     <section class="view" id="v-photos">
@@ -145,20 +168,24 @@ h1,h2{font-family:var(--d);font-weight:400;text-transform:uppercase;letter-spaci
     </section>
   </div>
   <nav class="tabs" id="tabs">
-    <button class="tab on" data-v="keys"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3"/></svg>Remote</button>
-    <button class="tab" data-v="type"><svg class="ic" viewBox="0 0 24 24"><path d="M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg>Type</button>
-    <button class="tab" data-v="inputs"><svg class="ic" viewBox="0 0 24 24"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg>Inputs</button>
-    <button class="tab" data-v="apps"><svg class="ic" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Apps</button>
-    <button class="tab" data-v="photos"><svg class="ic" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M16 9h.01"/></svg>Photos</button>
+    <button class="tab on" data-v="keys"><span data-ic="remote"></span>Remote</button>
+    <button class="tab" data-v="apps"><span data-ic="apps"></span>Apps</button>
+    <button class="tab" data-v="type"><span data-ic="keyboard"></span>Type</button>
+    <button class="tab" data-v="inputs"><span data-ic="device"></span>Inputs</button>
+    
+    <button class="tab" data-v="photos"><span data-ic="photo"></span>Photos</button>
   </nav>
 </div>
 
+<script src="/js/icons.js"></script>
 <script>
 (() => {
   'use strict';
+  const ic = (n, c) => PMC_ICONS.svg(n, c);
+  document.querySelectorAll('[data-ic]').forEach(e => { e.innerHTML = ic(e.dataset.ic); });
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-  const S = { online: false, tv: false, volume: null, mute: false, source: null, sources: [], apps: [], link: { status: 'unknown', why: '', fix: [] }, os: true };
+  const S = { online: false, tv: false, volume: null, mute: false, source: null, sources: [], apps: [], osapps: [], link: { status: 'unknown', why: '', fix: [] }, os: true };
   let ws = null, retry = 0, pingT = null, timer = null, pairing = null;
   const buzz = () => { try { navigator.vibrate && navigator.vibrate(8); } catch (e) {} };
 
@@ -181,13 +208,14 @@ h1,h2{font-family:var(--d);font-weight:400;text-transform:uppercase;letter-spaci
     switch (m.t) {
       case 'state':
         ['tv', 'volume', 'mute', 'source', 'link', 'os'].forEach(k => { if (m[k] !== undefined) S[k] = m[k]; });
-        ['sources', 'apps'].forEach(k => { if (Array.isArray(m[k])) S[k] = m[k]; });
+        ['sources', 'apps', 'osapps'].forEach(k => { if (Array.isArray(m[k])) S[k] = m[k]; });
         paint(); lists(); break;
       case 'volume': if (typeof m.value === 'number') S.volume = m.value; if (typeof m.mute === 'boolean') S.mute = m.mute; paint(); break;
       case 'tv': S.tv = !!m.value; paint(); break;
       case 'source': S.source = String(m.id); lists(); break;
       case 'sources': if (Array.isArray(m.list)) { S.sources = m.list; lists(); } break;
       case 'apps': if (Array.isArray(m.list)) { S.apps = m.list; lists(); } break;
+      case 'osapps': if (Array.isArray(m.list)) { S.osapps = m.list; lists(); } break;
       case 'link': S.link = m; paint(); break;
       case 'who': S.os = !!m.os; paint(); break;
       case 'pair':
@@ -272,7 +300,71 @@ h1,h2{font-family:var(--d);font-weight:400;text-transform:uppercase;letter-spaci
   tap($('#clr'), () => { text.value = ''; send({ t: 'type', value: '' }); });
 
   // ---- inputs and apps ------------------------------------------------------------------------------------------
-  const NAV = [['home', 'Home'], ['livetv', 'Live TV'], ['search', 'Search'], ['photos', 'Photos'], ['weather', 'Weather'], ['radio', 'Radio'], ['clock', 'Clock'], ['games', 'Games'], ['browser', 'Browser'], ['apps', 'Manage'], ['settings', 'Settings']];
+  // PMC TV's own places, and what the bridge understands for each
+  const NAV = [['home', 'Home', 'home'], ['search', 'Search', 'search'], ['livetv', 'Live TV', 'live'], ['photos', 'Photos', 'photo'], ['weather', 'Weather', 'sun'], ['radio', 'Radio', 'radio'], ['clock', 'Clock', 'clock'], ['games', 'Games', 'pad'], ['browser', 'Browser', 'globe'], ['apps', 'Manage apps', 'apps'], ['settings', 'Settings', 'gear']];
+  const launch = a => send({ t: 'launch', names: a.names && a.names.length ? a.names : [a.name] });
+  const open = a => a.kind === 'tv' ? launch(a) : send({ t: 'nav', to: a.id });
+  let saidT = null;
+  const say = t => { const e = $('#said'); e.textContent = t; clearTimeout(saidT); saidT = setTimeout(() => { e.textContent = ''; }, 2600); };
+
+  function tile(a, mini) {
+    const b = el(mini ? 'span' : 'button', mini ? 'tile mini' : 'tile'), art = el('span', 'art');
+    art.style.background = a.bg || '#1F1F1F';
+    if (a.logo) { const i = el('img', a.fit || 'w'); i.src = a.logo; i.alt = ''; i.draggable = false; art.append(i); }
+    else if (a.svg) { const w = el('span', 'appart'); w.innerHTML = a.svg; art.append(w); }
+    else if (a.icon) { const w = el('span'); w.innerHTML = ic(a.icon); w.style.color = a.fg || '#FAFAF7'; w.style.display = 'flex'; art.append(w); }
+    else art.append(el('b', '', (a.name || '?')[0]));
+    if (mini) { b.append(art); return b; }
+    b.append(art, el('small', '', a.name)); tap(b, () => { say('Opening ' + a.name); open(a); }); return b;
+  }
+
+  // the shelf under the search bar: the apps this person has on PMC TV, then anything else the TV has
+  function shelf() {
+    const box = $('#shelf'); box.textContent = '';
+    const mine = S.osapps, tvApps = mine.filter(a => a.kind === 'tv'), built = mine.filter(a => a.kind === 'builtin');
+    if (mine.length) {
+      if (tvApps.length) { box.append(el('h3', '', 'Your apps')); const g = el('div', 'tiles'); tvApps.forEach(a => g.append(tile(a))); box.append(g); }
+      if (built.length) { box.append(el('h3', '', 'On PMC TV')); const g = el('div', 'tiles'); built.forEach(a => g.append(tile(a))); box.append(g); }
+    }
+    const known = a => mine.some(m => (m.names || []).concat(m.name).some(n => String(n).toLowerCase() === String(a.name || '').toLowerCase()));
+    const rest = S.apps.filter(a => !known(a));
+    if (!mine.length) box.append(el('div', 'empty', S.online ? 'Open PMC TV on the TV and pick who is watching. Your apps show here.' : ''));
+    if (rest.length) { box.append(el('h3', '', 'More on the TV')); const l = el('div', 'list'); rest.forEach(a => { const b = el('button', 'item', a.name || 'App'); tap(b, () => { say('Opening ' + a.name); send({ t: 'launch', names: [a.name] }); }); l.append(b); }); box.append(l); }
+  }
+
+  // the ask bar: type a few letters of an app, an input, an action or a place
+  function hits(q) {
+    q = q.trim().toLowerCase(); const out = [];
+    if (!q) return out;
+    const score = (words) => { let best = 0; words.forEach(w => { w = String(w || '').toLowerCase(); if (!w) return; if (w === q) best = Math.max(best, 100); else if (w.startsWith(q)) best = Math.max(best, 90); else if (w.split(/[\s+]/).some(x => x.startsWith(q))) best = Math.max(best, 75); else if (q.length > 1 && w.includes(q)) best = Math.max(best, 55); }); return best; };
+    const add = (sc, label, sub, icon, run, app) => { if (sc > 0) out.push({ sc, label, sub, icon, run, app }); };
+    const vol = q.match(/^(?:vol(?:ume)?|set volume(?: to)?)\s*(\d{1,3})$/);
+    if (vol) { const v = Math.min(100, +vol[1]); add(200, 'Volume ' + v, 'Set the TV volume', 'volume', () => { S.volume = v; S.mute = false; send({ t: 'volume', value: v }); paint(); say('Volume ' + v); }); }
+    S.osapps.forEach(a => add(score([a.name].concat(a.names || [])), a.name, a.kind === 'tv' ? 'Open on the TV' : 'Open on PMC TV', a.icon || 'apps', () => { say('Opening ' + a.name); open(a); }, a));
+    S.apps.forEach(a => { if (S.osapps.some(m => (m.names || []).concat(m.name).some(n => String(n).toLowerCase() === String(a.name || '').toLowerCase()))) return; add(score([a.name]) - 5, a.name, 'Open on the TV', 'tv', () => { say('Opening ' + a.name); send({ t: 'launch', names: [a.name] }); }); });
+    NAV.forEach(([to, name, icon]) => { if (S.osapps.some(a => a.id === to)) return; add(score([name]) - 3, name, 'Open on PMC TV', icon, () => { say('Opening ' + name); send({ t: 'nav', to }); }); });
+    S.sources.forEach(s => { const sc = score([s.name, s.label]); if (sc) add(sc + 5, s.name, s.label || 'Switch input', 'device', () => { send({ t: 'source', id: String(s.id), name: s.name }); S.source = String(s.id); say('Switching to ' + s.name); lists(); }); });
+    const act = (words, label, sub, icon, run) => add(score(words), label, sub, icon, run);
+    act(['mute', 'unmute', 'silence', 'quiet'], 'Mute or unmute', 'Sound', 'mute', () => { S.mute = !S.mute; send({ t: 'mute' }); paint(); say(S.mute ? 'Muted' : 'Sound on'); });
+    act(['volume up', 'louder', 'turn up'], 'Volume up', 'Sound', 'plus', () => { const v = Math.min(100, (S.volume == null ? 30 : S.volume) + 6); S.volume = v; send({ t: 'volume', value: v }); paint(); say('Volume ' + v); });
+    act(['volume down', 'quieter', 'turn down', 'lower'], 'Volume down', 'Sound', 'minus', () => { const v = Math.max(0, (S.volume == null ? 30 : S.volume) - 6); S.volume = v; send({ t: 'volume', value: v }); paint(); say('Volume ' + v); });
+    act(['rest', 'sleep', 'standby', 'switch off', 'turn off', 'off'], 'Rest the TV', 'Standby', 'moon', () => { send({ t: 'power' }); say('Resting the TV'); });
+    act(['wake', 'switch on', 'turn on', 'on'], 'Wake the TV', 'Switch on', 'sun', () => { send({ t: 'wake' }); say('Waking the TV'); });
+    act(['back', 'go back'], 'Back', 'Key', 'back', () => send({ t: 'rkey', key: 'back' }));
+    act(['play', 'pause', 'play pause'], 'Play or pause', 'Key', 'play', () => send({ t: 'rkey', key: 'play' }));
+    out.sort((a, b) => b.sc - a.sc);
+    const top = out.slice(0, 7);
+    top.push({ sc: 0, label: 'Search PMC TV for “' + q + '”', sub: 'Types it into Search on the TV', icon: 'search', run: () => { send({ t: 'nav', to: 'search' }); setTimeout(() => send({ t: 'type', value: q, submit: true }), 900); say('Searching'); } });
+    return top;
+  }
+  function paintHits() {
+    const box = $('#hits'), q = $('#ask').value; box.textContent = '';
+    $('#shelf').style.display = q.trim() ? 'none' : '';
+    hits(q).forEach(h => { const b = el('button', 'hit'); const w = h.app ? tile(h.app, true) : el('span'); if (!h.app) { w.innerHTML = ic(h.icon); w.style.display = 'flex'; } const tx = el('span', 'tx'); tx.append(el('b', '', h.label), el('small', '', h.sub)); b.append(w, tx); tap(b, () => { h.run(); $('#ask').value = ''; paintHits(); }); box.append(b); });
+  }
+  $('#ask').addEventListener('input', paintHits);
+  $('#ask').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const f = $('#hits').firstChild; if (f) f.click(); } });
+
   function lists() {
     const inp = $('#inputs'); inp.textContent = '';
     if (!S.sources.length) inp.append(el('div', 'empty', S.tv ? 'No inputs came back from the TV.' : 'Link the TV to see its inputs.'));
@@ -280,10 +372,7 @@ h1,h2{font-family:var(--d);font-weight:400;text-transform:uppercase;letter-spaci
       const b = el('button', 'item' + (String(s.id) === String(S.source) ? ' now' : ''), s.name); if (s.label) b.append(el('small', '', s.label)); else if (s.signal === false) b.append(el('small', '', 'No signal'));
       tap(b, () => { send({ t: 'source', id: String(s.id), name: s.name }); S.source = String(s.id); lists(); }); inp.append(b);
     });
-    const nav = $('#nav'); if (!nav.children.length) NAV.forEach(([k, n]) => { const b = el('button', 'k', n); b.style.minHeight = '3.2rem'; b.style.fontSize = '.9rem'; tap(b, () => send({ t: 'nav', to: k })); nav.append(b); });
-    const ap = $('#apps'); ap.textContent = '';
-    if (!S.apps.length) ap.append(el('div', 'empty', S.tv ? 'No apps came back from the TV.' : 'Link the TV to see its apps.'));
-    S.apps.forEach(a => { const b = el('button', 'item', a.name || 'App'); tap(b, () => send({ t: 'launch', names: [a.name] })); ap.append(b); });
+    shelf(); if ($('#ask').value) paintHits();
   }
 
   // ---- photos: sized down on the phone, then sent to the Pi -----------------------------------------------------
@@ -301,7 +390,7 @@ h1,h2{font-family:var(--d);font-weight:400;text-transform:uppercase;letter-spaci
     const fs = [...e.target.files]; if (!fs.length) return;
     const bar = $('#upbar'), msg = $('#upmsg'); bar.hidden = false; let done = 0, bad = 0;
     for (const f of fs) {
-      msg.textContent = 'Sending ' + (done + bad + 1) + ' of ' + fs.length;
+      msg.textContent = 'Sending…';
       try {
         const { blob, name } = await shrink(f);
         const r = await fetch('/api/photos/upload?name=' + encodeURIComponent(name), { method: 'POST', body: blob });

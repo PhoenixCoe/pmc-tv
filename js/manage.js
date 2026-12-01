@@ -38,7 +38,7 @@
       const tvApps = A().TV, built = A().BUILTIN, webs = A().web();
       const known = A().knowsTV();
       const mk = (title, sub, list) => { if (!list.length) return; const s = section(title, sub), g = h('div.agrid'); list.forEach(a => g.appendChild(pickTile(a))); s.appendChild(g); page.appendChild(s); };
-      mk('Streaming and TV', known ? 'Found on your TV are ticked.' : 'Link the TV and these match what is installed.', tvApps.filter(a => !/music|spotify|tiktok/i.test(a.id)));
+      mk('Streaming and TV', known ? 'Tick the ones you want on Home.' : 'Link the TV and these match what is installed.', tvApps.filter(a => !/music|spotify|tiktok/i.test(a.id)));
       mk('Music and video', '', tvApps.filter(a => /music|spotify|tiktok/i.test(a.id)));
       mk('Built in', 'These need no TV app.', built);
       mk('Your websites', '', webs);

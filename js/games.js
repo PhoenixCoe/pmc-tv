@@ -313,7 +313,7 @@
 
   // =============================================================================================================== the screens
   PMC.scene('games', (params, el) => {
-    if (params.game) { const d = LIST_DEFS.find(x => x.id === params.game); if (d) return play(d, el); }
+    if (params.game) { const d = LIST_DEFS.find(x => x.id === params.game); if (d) { const inst = play(d, el) || {}; el.appendChild(PMC.rail('home')); return inst; } }
     const rail = PMC.rail('home'); const page = h('div.page', { 'data-scroll': 'v' });
     el.appendChild(h('div.home', rail, h('div.hbody', page)));
     page.appendChild(h('div.phead', h('h1', { text: 'Games' }), h('p', { text: 'Each one remembers your best score.' })));

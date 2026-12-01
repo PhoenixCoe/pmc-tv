@@ -140,7 +140,7 @@
     r.style.setProperty('--accent', a);
     r.style.setProperty('--accent-dim', PMC.shade(a, -.55));
     r.style.setProperty('--accent-ink', PMC.lum(a) > .6 ? '#171717' : '#FAFAF7');
-    r.style.setProperty('--cols', PMC.dev.get('tile'));
+    r.style.setProperty('--cols', +PMC.dev.get('tile') + 1);
     r.style.fontSize = (1.85 * PMC.dev.get('text')) + 'vh';
     document.body.classList.toggle('reduce', !!PMC.dev.get('reduce'));
     PMC.emit('look');
