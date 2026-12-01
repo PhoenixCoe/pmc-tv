@@ -674,3 +674,7 @@ body[data-idle] #home .page{filter:none;opacity:.72;transition:opacity 5s}
 #home .tp .tile.tall .face,#home .tp .tile.feat .face{min-height:0}
 #home .tp .tile.f .face{transform:scale(1.025)}
 #home .p-apps .tile .pin{display:none}
+#home .gms .tile .lg.mk svg{width:44%;max-height:52%}
+#home .gms .tile .lg{padding-bottom:calc(4*var(--v))}
+#home .gms .tile .in.gname{position:absolute;left:0;right:0;bottom:calc(1.6*var(--v));text-align:center;font-size:calc(2.4*var(--v))}
+#home .gms .tile .nm{display:none}

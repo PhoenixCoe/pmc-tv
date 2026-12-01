@@ -244,13 +244,18 @@ const PMCHome = (() => {
       picks = picks.map((t, i) => t.replace('class="tile', `class="tile pick${i === 0 ? ' tall' : ''}`));
       const most = [...recentApps, ...rest].filter((x, i, l) => l.indexOf(x) === i && !shownInPicks.includes(x));
       const qa = [liveT, ...inputs.map(inTile), ...most.slice(0, Math.max(2, 6 - 1 - inputs.length)).map(tile)].filter(Boolean);
-      const SC = [['quick', 'sliders', 'Quick settings'], ['sleep', 'timer', 'Sleep timer'], ['search', 'search', 'Search'], ['apps', 'apps', 'All apps'], ...(kids() ? [] : [['settings', 'gear', 'Settings']]), ['rest', 'moon', 'Rest']];
+      const SC = [['quick', 'sliders', 'Quick settings'], ['sleep', 'timer', 'Sleep timer'], ['rest', 'moon', 'Rest']];
       const sc = SC.map(([g, ic, n]) => `<button class="tile sc" data-go="${g}" data-name="${n}" data-sub=""><span class="face"><span class="lg ic">${I(ic, '2.8vh', 2.2)}</span><span class="in">${n}</span></span></button>`).join('');
+      // Home, in this order: Sources (most used, at the top), Apps, Games, Shortcuts
+      const allApps = A.shown().filter(a => a.id !== 'livetv' && !(kids() && a.id === 'browser'));
+      const used = recentApps.filter(a => allApps.includes(a));
+      const appsOrdered = [...used, ...allApps.filter(a => !used.includes(a))];
+      const games = typeof PMCGames !== 'undefined' ? PMCGames.LIST.map(g => `<button class="tile game" data-game="${g.id}" data-name="${g.name}" data-sub="Game"><span class="face" style="background:#111"><span class="lg mk">${PMCGames.MARKS[g.id]}</span><span class="in gname">${g.name}</span></span><span class="nm">${g.name}</span></button>`).join('') : '';
       $('.tiles', root).innerHTML =
-        (picks.length || feat ? `<div class="sec">Top picks for you</div><div class="grid tp">${picks.join('')}${feat}</div>` : '') +
-        `<div class="sec">Quick access</div><div class="grid aps qa">${qa.join('')}</div>` +
-        `<div class="sec">Shortcuts</div><div class="grid aps scs">${sc}</div>` +
-        groups.map(([n, l]) => `<div class="sec">${esc(n)}</div><div class="grid aps">${l.map(a => a ? tile(a) : addT).join('')}</div>`).join('');
+        `<div class="sec">Sources</div><div class="grid aps srcs">${[liveT, ...inputs.map(inTile)].filter(Boolean).join('')}</div>` +
+        `<div class="sec">Apps</div><div class="grid aps">${appsOrdered.map(tile).join('')}</div>` +
+        (games ? `<div class="sec">Games</div><div class="grid aps gms">${games}</div>` : '') +
+        `<div class="sec">Shortcuts</div><div class="grid aps scs">${sc}</div>`;
       setRows($$('.tiles .grid', root).flatMap(g => byRows($$('.tile', g))));
     },
     livetv() { buildGuide(); },
@@ -1156,6 +1161,7 @@ const PMCHome = (() => {
     if (el.classList.contains('nact')) return runNoteAct(+el.dataset.i);
     if (el.classList.contains('nrow')) return enterDet(el);
     if (el.classList.contains('acat')) { acat = +el.dataset.ac; inGrid = false; snd('select'); BUILD.apps(); return paint(); }
+    if (el.dataset.game) { press(el); snd('select'); return PMCGames.open(el.dataset.game); }
     if (el.dataset.go === 'apps') { press(el); snd('select'); return show('apps', { fresh: true }); }
     if (el.dataset.go) {
       press(el); snd('select'); const g = el.dataset.go;
@@ -1325,6 +1331,6 @@ const PMCHome = (() => {
   return {
     key, enter, show, toast, notify, volume, browser, coe, osk, qb, phoneText, navTo,
     get page() { return page; }, get playing() { return !!playing; }, get moving() { return moving(); }, get plain() { return plain(); },
-    get busy() { return coe.open || browser.on || !!playing || qb.on; },
+    get busy() { return (typeof PMCGames !== 'undefined' && PMCGames.on) || coe.open || browser.on || !!playing || qb.on; },
   };
 })();
