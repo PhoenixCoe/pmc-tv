@@ -110,3 +110,5 @@ const PMCSound = (() => {
 
   return { play, prime, renderWav, setLevel, get level() { return level; } };
 })();
+// a top-level const is not a property of window, and the rest of the OS looks for it there
+window.PMCSound = PMCSound;

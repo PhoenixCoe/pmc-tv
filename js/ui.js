@@ -14,8 +14,8 @@
     el.style.setProperty('--dot', PMC.shade(p.colour, lum > .55 ? -.16 : .14));
     el.style.setProperty('--fg', lum > .62 ? '#171717' : '#FAFAF7');
     el.style.setProperty('--shd', PMC.shade(p.colour, -.62));
-    // the hover: the picture lifts and a hard shadow of its own colour (a lighter tint, a darker one for a white picture) shows underneath
-    el.style.setProperty('--fsh', PMC.shade(p.colour, lum > .72 ? -.34 : .4));
+    // the hover: the picture lifts and a hard shadow of its own colour, a darker shade, shows underneath
+    el.style.setProperty('--fsh', PMC.shade(p.colour, lum > .72 ? -.34 : -.45));
     return el;
   };
   PMC.COLOURS = ['#337957', '#B49A57', '#B4503F', '#3F6FB4', '#7A55B4', '#2E9AA6', '#D46A8F', '#FAFAF7'];
