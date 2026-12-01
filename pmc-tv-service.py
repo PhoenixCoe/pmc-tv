@@ -2,6 +2,8 @@
 """PMC TV service. The only program on the Pi besides the browser it feeds.
 
 - serves the PMC TV interface at http://<pi>:7171/ (the VIDAA TV loads it from there); powering the Pi off only works from the Pi itself
+- keeps each person's settings and the TV's own settings (so clearing the TV browser loses nothing)
+- keeps photos sent from a phone in ~/PMC TV Photos
 - keeps profiles in ~/.pmc-tv/profiles.json; PINs are stored only as salted hashes and checked here
 - powers the Pi off / restarts it
 - talks to the TV over HDMI-CEC: standby when resting, on when waking
@@ -12,7 +14,7 @@ Adding profiles from the Pi's terminal:
   python3 pmc-tv-service.py list
   python3 pmc-tv-service.py remove jamie
 """
-import hashlib, hmac, json, os, re, secrets, subprocess, sys, time
+import hashlib, hmac, json, mimetypes, os, re, secrets, subprocess, sys, time, urllib.parse
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -43,7 +45,7 @@ def hash_pin(pin, salt=None):
 
 
 def public(p):
-    return {'id': p['id'], 'name': p['name'], 'colour': p['colour'], 'hasPin': 'pin' in p, 'apps': p.get('apps')}
+    return {'id': p['id'], 'name': p['name'], 'colour': p['colour'], 'pin': 'pin' in p, 'hasPin': 'pin' in p}
 
 
 NAME_OK = re.compile(r"[A-Za-z0-9 '\-]{1,16}")
@@ -132,19 +134,67 @@ def delete(body):
 
 # ---- system settings: setup, TV power, volume ------------------------------------------------
 SYSTEM = DATA / 'system.json'
-APP_IDS = {'youtube', 'netflix', 'iplayer', 'itvx', 'spotify', 'applemusic', 'photos', 'browser'}
+PREFS = DATA / 'prefs'
+PHOTOS = Path.home() / 'PMC TV Photos'
+SCOPE_OK = re.compile(r'[\w-]{1,40}')
+IMG_OK = {'.jpg', '.jpeg', '.png', '.webp', '.gif'}
+VERSION_FILE = HERE / 'VERSION'
+
+
+def prefs_get(scope):
+    try:
+        return json.loads((PREFS / (scope + '.json')).read_text())
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def prefs_set(scope, data):
+    if not SCOPE_OK.fullmatch(scope or '') or not isinstance(data, dict) or len(json.dumps(data)) > 400_000:
+        return {'ok': False}
+    PREFS.mkdir(parents=True, exist_ok=True)
+    f = PREFS / (scope + '.json')
+    tmp = f.with_suffix('.tmp')
+    tmp.write_text(json.dumps(data))
+    os.replace(tmp, f)
+    return {'ok': True}
+
+
+def photo_list():
+    PHOTOS.mkdir(parents=True, exist_ok=True)
+    files = sorted((f for f in PHOTOS.iterdir() if f.suffix.lower() in IMG_OK), key=lambda f: -f.stat().st_mtime)
+    return [{'name': f.name, 'url': '/photos/' + urllib.parse.quote(f.name)} for f in files[:300]]
+
+
+def photo_save(name, data):
+    ext = Path(name).suffix.lower()
+    if ext not in IMG_OK or not data or len(data) > 20_000_000:
+        return {'ok': False}
+    stem = re.sub(r'[^A-Za-z0-9 _-]+', '', Path(name).stem)[:40].strip() or 'photo'
+    PHOTOS.mkdir(parents=True, exist_ok=True)
+    f, n = PHOTOS / (stem + ext), 2
+    while f.exists():
+        f, n = PHOTOS / f'{stem} {n}{ext}', n + 1
+    f.write_bytes(data)
+    return {'ok': True, 'name': f.name}
+
+
+def version():
+    try:
+        return VERSION_FILE.read_text().strip()
+    except FileNotFoundError:
+        return 'development'
 
 
 def system():
     try:
-        return {'setupDone': False, 'cecPower': True, 'volume': 45, **json.loads(SYSTEM.read_text())}
+        return {'setupDone': False, 'setupV': 0, 'cecPower': True, 'volume': 45, **json.loads(SYSTEM.read_text())}
     except (FileNotFoundError, ValueError):
-        return {'setupDone': False, 'cecPower': True, 'volume': 45}
+        return {'setupDone': False, 'setupV': 0, 'cecPower': True, 'volume': 45}
 
 
 def save_system(changes):
     s = system()
-    s.update({k: v for k, v in changes.items() if k in ('setupDone', 'cecPower', 'volume')})
+    s.update({k: v for k, v in changes.items() if k in ('setupDone', 'setupV', 'cecPower', 'volume')})
     DATA.mkdir(parents=True, exist_ok=True)
     tmp = SYSTEM.with_suffix('.tmp'); tmp.write_text(json.dumps(s, indent=2)); os.replace(tmp, SYSTEM)
     return s
@@ -184,15 +234,28 @@ def split_nm(line):
 def net_state():
     code, out = nm('-f', 'TYPE,STATE', 'device')
     if code:
-        return {'ethernet': False, 'online': False, 'managed': False}
+        return {'ethernet': False, 'online': True, 'managed': False, 'ip': my_ip()}
     rows = [split_nm(l) for l in out.splitlines() if l]
     eth = any(r[0] == 'ethernet' and r[1] == 'connected' for r in rows if len(r) > 1)
     wifi = any(r[0] == 'wifi' and r[1] == 'connected' for r in rows if len(r) > 1)
-    return {'ethernet': eth, 'online': eth or wifi, 'managed': True}
+    ssid = ''
+    if wifi:
+        _, o = nm('-f', 'ACTIVE,SSID', 'device', 'wifi')
+        ssid = next((split_nm(l)[1] for l in o.splitlines() if l.startswith('yes')), '')
+    return {'ethernet': eth, 'online': eth or wifi, 'managed': True, 'ip': my_ip(), 'ssid': ssid}
 
 
-def wifi_list():
-    nm('device', 'wifi', 'rescan', timeout=10)
+def my_ip():
+    try:
+        out = subprocess.run(['hostname', '-I'], capture_output=True, text=True, timeout=3).stdout.split()
+        return next((a for a in out if re.fullmatch(r'\d+\.\d+\.\d+\.\d+', a) and not a.startswith('169.254')), '')
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return ''
+
+
+def wifi_list(rescan=False):
+    if rescan:
+        nm('device', 'wifi', 'rescan', timeout=10)
     code, out = nm('-f', 'SSID,SIGNAL,SECURITY', 'device', 'wifi', 'list')
     seen, nets = set(), []
     for line in out.splitlines():
@@ -277,21 +340,46 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply(system())
         if self.path == '/api/net':
             return self.reply(net_state())
-        if self.path == '/api/wifi':
-            return self.reply({'networks': wifi_list()})
+        if self.path.split('?')[0] == '/api/wifi':
+            return self.reply({'networks': wifi_list('rescan=1' in self.path)})
+        if self.path.split('?')[0] == '/api/prefs':
+            scope = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get('scope') or [''])[0]
+            return self.reply({'data': prefs_get(scope) if SCOPE_OK.fullmatch(scope) else {}})
+        if self.path == '/api/version':
+            return self.reply({'version': version()})
+        if self.path == '/api/photos':
+            return self.reply({'photos': photo_list()})
+        if self.path.startswith('/photos/'):
+            f = PHOTOS / urllib.parse.unquote(self.path[8:].split('?')[0])
+            if f.parent != PHOTOS or f.suffix.lower() not in IMG_OK or not f.is_file():
+                return self.reply({'error': 'not found'}, 404)
+            data = f.read_bytes()
+            self.send_response(200)
+            self.send_header('Content-Type', mimetypes.guess_type(f.name)[0] or 'image/jpeg')
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            return self.wfile.write(data)
         if self.path == '/api/pmcid/code':
             link_code = link_code or ''.join(secrets.choice('ABCDEFGHJKLMNPQRSTUVWXYZ23456789') for _ in range(6))
             return self.reply({'code': link_code})
         if self.path.startswith('/api/'):
             return self.reply({'error': 'not found'}, 404)
-        if self.path.endswith('.py'):
+        clean = self.path.split('?')[0]
+        if clean.endswith(('.py', '.sh', '.service', '.yml')) or '/.' in clean:
             return self.reply({'error': 'not found'}, 404)
+        # real addresses like /settings/tv are all the same page: PMC TV works out the screen itself
+        if not Path(HERE, clean.lstrip('/')).exists() and not Path(clean).suffix:
+            self.path = '/index.html'
         return super().do_GET()
 
     def do_POST(self):
         n = int(self.headers.get('Content-Length') or 0)
+        raw = self.rfile.read(min(n, 21_000_000))
+        if self.path.startswith('/api/photos/upload'):
+            name = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get('name') or ['photo.jpg'])[0]
+            return self.reply(photo_save(name, raw))
         try:
-            body = json.loads(self.rfile.read(n) or b'{}')
+            body = json.loads(raw or b'{}')
         except ValueError:
             body = {}
         path = self.path
@@ -310,18 +398,12 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply(delete(body))
         if path == '/api/system':
             return self.reply(save_system(body))
+        if path == '/api/prefs':
+            return self.reply(prefs_set(str(body.get('scope', '')), body.get('data')))
         if path == '/api/volume':
             return self.reply(set_volume(body.get('level', 45)))
         if path == '/api/wifi/connect':
             return self.reply(wifi_connect(body.get('ssid', ''), body.get('password', '')))
-        if path == '/api/profiles/apps':
-            db = load()
-            p = next((x for x in db['profiles'] if x['id'] == body.get('id')), None)
-            if not p:
-                return self.reply({'ok': False})
-            p['apps'] = [a for a in body.get('apps', []) if a in APP_IDS]
-            save(db)
-            return self.reply({'ok': True})
         if path == '/api/profiles/last':
             db = load()
             if any(p['id'] == body.get('id') for p in db['profiles']):

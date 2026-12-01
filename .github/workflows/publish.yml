@@ -48,18 +48,22 @@ jobs:
           echo "${day}${suffix}" > VERSION
           echo "This is version ${day}${suffix}"
 
-      - name: Build the site
+      # Everything the TV and the Pi need goes into dist/, with the version stamped in so a new release is never served from the browser cache.
+      - name: Build
         run: |
+          v=$(cat VERSION)
+          mkdir dist
+          cp -r index.html css js fonts logos img remote pmc-tv-service.py bridge.py install.sh pmc-tv-update.sh VERSION dist/
+          sed -i "s/__V__/${v}/g" dist/index.html
+          (cd dist && zip -qr ../pmc-tv.zip .)
+          # the website copy: the same files, plus the address file, and a 404 page that is the OS itself so every path (/settings, /apps/weather) opens
           mkdir _site
-          cp -r index.html css js fonts logos img remote CNAME VERSION _site/
+          cp -r dist/index.html dist/css dist/js dist/fonts dist/logos dist/img dist/remote dist/VERSION CNAME _site/
+          cp dist/index.html _site/404.html
 
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
-
-      - name: Package for the Pi
-        run: |
-          zip -qr pmc-tv.zip index.html css js fonts logos img remote pmc-tv-service.py bridge.py install.sh pmc-tv-update.sh VERSION
 
       - uses: softprops/action-gh-release@v3
         with:

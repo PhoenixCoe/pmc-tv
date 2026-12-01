@@ -15,7 +15,9 @@ What it does
 
 Needs: python3-paho-mqtt and python3-websockets (sudo apt install python3-paho-mqtt python3-websockets)
 
-    python3 bridge.py setup 192.168.1.50     first time: the TV's IP address
+    python3 bridge.py doctor                 why will the TV not link? checks each step, finds the TV, says what to do
+    python3 bridge.py pair                   link the TV with the 4-digit code from here (Settings > TV link does the same)
+    python3 bridge.py setup 192.168.1.50     only if the TV cannot be found by itself: its IP address
     python3 bridge.py                        run (pmc-tv-bridge.service does this at start-up)
     python3 bridge.py test                   connect, print what the TV sends for 20 seconds, then stop
     python3 bridge.py set coe_server <url>   change a setting (coe_server, guide_nid, certfile, keyfile, client_id, app_name...)
@@ -55,6 +57,9 @@ DEFAULTS = {
     'coe_server': '',                  # your Coe server address, the same one Coe's site uses
     'coe_code': '',                    # only if your Coe server has an access code
     'pick_delay': 7,                   # seconds an app takes to reach its "Who's watching?" screen
+    'clock_shift': 0,                  # seconds to add to the Pi's clock when logging in (the TV's clock may differ); found by the checker
+    'auth_method': '',                 # modern, middle or legacy: which kind of login this TV accepts; found by the checker
+    'client_uuid': '',                 # the name this Pi logs in as; made from the Pi's network address
 }
 
 
@@ -322,22 +327,273 @@ def coe_stream(conf, messages, on_text):
     return text
 
 
+class _Shifted:
+    """Stands in for the time module inside the login maker, so the login can carry the TV's idea of the time."""
+
+    def __init__(self, shift):
+        self.shift = shift
+
+    def time(self):
+        return time.time() + self.shift
+
+    def __getattr__(self, n):
+        return getattr(time, n)
+
+
+def own_mac():
+    """This Pi's own network address. The login is built from a steady name, and this is one."""
+    try:
+        for d in sorted(Path('/sys/class/net').iterdir()):
+            if d.name == 'lo':
+                continue
+            a = (d / 'address').read_text().strip().lower()
+            if re.fullmatch(r'([0-9a-f]{2}:){5}[0-9a-f]{2}', a) and a != '00:00:00:00:00:00':
+                return a
+    except Exception:
+        pass
+    return 'b8:27:eb:5a:17:c3'
+
+
+def client_uuid(conf):
+    return conf.get('client_uuid') or own_mac()
+
+
 def tv_mac(conf):
-    """The TV's network (MAC) address. Newer VIDAA TVs build the pairing login from it.
-    Taken from settings if saved, otherwise read from the Pi's network table after a ping."""
+    """The TV's own network address, for waking it. Taken from settings if saved, otherwise from the Pi's network table."""
     if conf.get('tv_mac'):
         return conf['tv_mac']
+    if not conf.get('tv'):
+        return ''
     import subprocess
-    subprocess.run(['ping', '-c', '2', '-W', '1', conf['tv']], capture_output=True)
-    out = subprocess.run(['ip', 'neigh', 'show', conf['tv']], capture_output=True, text=True).stdout
+    try:
+        subprocess.run(['ping', '-c', '1', '-W', '1', conf['tv']], capture_output=True, timeout=4)
+        out = subprocess.run(['ip', 'neigh', 'show', conf['tv']], capture_output=True, text=True, timeout=4).stdout
+    except Exception:
+        return ''
     m = re.search(r'([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}', out)
-    return m.group(0) if m else ''
+    return m.group(0).lower() if m else ''
 
 
-def vidaa_client(conf, mac):
+def port_open(host, port, t=3.0):
+    try:
+        with socket.create_connection((host, int(port)), timeout=t):
+            return True
+    except OSError:
+        return False
+
+
+def find_tv(port=36669):
+    """Looks for the TV on the Pi's own network: the TV is the machine with its remote-control port open."""
+    import ipaddress, subprocess
+    from concurrent.futures import ThreadPoolExecutor
+    try:
+        out = subprocess.run(['ip', '-4', '-o', 'addr', 'show', 'scope', 'global'], capture_output=True, text=True, timeout=4).stdout
+    except Exception:
+        return []
+    found = []
+    for m in re.finditer(r'inet (\d+\.\d+\.\d+\.\d+)/(\d+)', out):
+        me = ipaddress.ip_interface('%s/%s' % (m.group(1), max(int(m.group(2)), 24)))
+        hosts = [str(h) for h in me.network.hosts() if str(h) != m.group(1)]
+        with ThreadPoolExecutor(64) as ex:
+            found += [h for h, ok in zip(hosts, ex.map(lambda h: port_open(h, port, .4), hosts)) if ok]
+    return found
+
+
+def cert_files(conf):
+    """The VIDAA remote's certificate and key, from settings or from where the pairing library keeps them."""
+    for cf, kf in ((os.path.expanduser(conf.get('certfile') or ''), os.path.expanduser(conf.get('keyfile') or '')),
+                   (str(Path.home() / '.config/pyvidaa/certs/vidaa_client.pem'), str(Path.home() / '.config/pyvidaa/certs/vidaa_client.key'))):
+        if cf and kf and os.path.isfile(cf) and os.path.isfile(kf):
+            return cf, kf
+    return None, None
+
+
+def ensure_certs(conf):
+    """The pairing library looks for the certificate in its own folder: put a copy there."""
+    cf, kf = cert_files(conf)
+    if not cf:
+        return False
+    cd = Path.home() / '.config' / 'pyvidaa' / 'certs'
+    cd.mkdir(parents=True, exist_ok=True)
+    for src, name in ((cf, 'vidaa_client.pem'), (kf, 'vidaa_client.key')):
+        dst = cd / name
+        if not dst.exists() or dst.read_bytes() != Path(src).read_bytes():
+            dst.write_bytes(Path(src).read_bytes())
+    return True
+
+
+def new_mqtt(client_id):
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            return mqtt.Client(mqtt.CallbackAPIVersion.VERSION1, client_id=client_id) if hasattr(mqtt, 'CallbackAPIVersion') else mqtt.Client(client_id=client_id)
+    except AttributeError:
+        return mqtt.Client(client_id=client_id)
+
+
+def mqtt_probe(conf, shift, method, timeout=4.0):
+    """One login attempt, then straight off again. Says the TV's answer: 0 let us in, 4 or 5 refused the login,
+    None no answer, or a short sentence when the connection itself failed."""
+    from pyvidaa.credentials import generate_credentials
+    from pyvidaa.protocol import AuthMethod
+    cr = generate_credentials(client_uuid(conf), brand='his', timestamp=int(time.time() + shift), auth_method=AuthMethod(method))
+    got, out = threading.Event(), {}
+    c = new_mqtt(cr.client_id)
+    c.username_pw_set(cr.username, cr.password)
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    cf, kf = cert_files(conf)
+    try:
+        if cf:
+            ctx.load_cert_chain(cf, kf)
+        c.tls_set_context(ctx)
+
+        def on_connect(cl, ud, fl, rc, *a):
+            out['rc'] = rc if isinstance(rc, int) else getattr(rc, 'value', 0)
+            got.set()
+        c.on_connect = on_connect
+        c.connect(conf['tv'], int(conf['port']), keepalive=10)
+    except ssl.SSLError as e:
+        return 'tls: %s' % str(e)[:100]
+    except OSError as e:
+        return 'net: %s' % str(e)[:100]
+    c.loop_start()
+    got.wait(timeout)
+    try:
+        c.disconnect()
+        c.loop_stop()
+    except Exception:
+        pass
+    return out.get('rc')
+
+
+def tv_clock_shift(host):
+    """What the TV's own clock says, read from the 'Date' line of its web server. Seconds ahead (+) or behind (-) of the Pi, or None."""
+    from email.utils import parsedate_to_datetime
+    for port in (38400, 18400):
+        try:
+            r = urllib.request.urlopen('http://%s:%s/MediaServer/rendererdevicedesc.xml' % (host, port), timeout=1.5)
+            d = r.headers.get('Date')
+            if d:
+                return int(parsedate_to_datetime(d).timestamp() - time.time())
+        except urllib.error.HTTPError as e:
+            d = e.headers.get('Date') if e.headers else None
+            if d:
+                return int(parsedate_to_datetime(d).timestamp() - time.time())
+        except Exception:
+            pass
+    return None
+
+
+_scan_t = 0
+SHIFTS = [0, 60, -60, 300, -300] + [k * h for h in (900, 1800, 3600, 7200, 10800, 14400, 18000, 21600, 25200, 28800, 32400, 36000, 39600, 43200, 46800, 50400) for k in (1, -1)]
+
+
+def diagnose(conf, say=None, deep=True):
+    """Works out why the TV will not link, in plain words. Returns {status, why, fix, steps, shift, method};
+    status is one of: ok (a login the TV accepts was found), notv, tvoff, cert, tls, auth.
+    A login that works is saved in settings so the bridge uses it from now on."""
+    say = say or (lambda *a: None)
+    steps = []
+
+    def step(name, ok, detail=''):
+        steps.append({'name': name, 'ok': ok, 'detail': detail})
+        say(('  OK   ' if ok else '  FAIL ') + name + (' - ' + detail if detail else ''))
+        return ok
+
+    def out(status, why, fix, shift=None, method=None):
+        return {'status': status, 'why': why, 'fix': fix, 'steps': steps, 'shift': shift, 'method': method}
+
+    global _scan_t
+    port = int(conf['port'])
+    if not conf.get('tv') or not port_open(conf['tv'], port, 2.5):
+        hits = []
+        if deep or not conf.get('tv') or time.time() - _scan_t > 600:     # looking through the whole network is slow: not every few seconds
+            say('Looking for the TV on your network ...')
+            _scan_t = time.time()
+            hits = find_tv(port)
+        if len(hits) >= 1:
+            conf['tv'] = hits[0]
+            save_conf(conf)
+            step('Found the TV', True, '%s%s' % (hits[0], ' (more than one found, using the first)' if len(hits) > 1 else ''))
+    if not conf.get('tv'):
+        step('The TV is on the network', False, 'nothing answered on port %s' % port)
+        return out('notv', 'PMC TV could not find the TV on your network.',
+                   ['Switch the TV fully on (not standby)', 'Check the TV and the Pi are on the same Wi-Fi or router', 'On the Pi: python3 ~/pmc-tv/bridge.py setup <the TV\'s IP address>'])
+    step('The TV answers on the network', port_open(conf['tv'], port, 3), '%s port %s' % (conf['tv'], port))
+    if not steps[-1]['ok']:
+        return out('tvoff', 'The TV is not answering. It is probably off or in standby.',
+                   ['Switch the TV fully on with its own remote', 'Wait for its home screen, then try again', 'If it still fails, check its IP address in the TV\'s network settings'])
+
+    cf, kf = cert_files(conf)
+    if not step('The VIDAA certificate is on the Pi', bool(cf), '' if cf else 'missing'):
+        return out('cert', 'The Pi has no certificate for the TV yet.', ['On the Pi: python3 ~/pmc-tv/bridge.py keys', 'Then check the link again'])
+
+    first = mqtt_probe(conf, 0, 'modern', 4)
+    if isinstance(first, str):
+        step('Secure connection to the TV', False, first)
+        return out('tls', 'The TV closed the secure connection. The certificate is probably wrong or out of date.',
+                   ['On the Pi: python3 ~/pmc-tv/bridge.py keys', 'Switch the TV off and on, then check again'])
+    step('Secure connection to the TV', True)
+    if first is None:
+        step('The TV answers the login', False, 'no reply')
+
+    order = [(conf.get('clock_shift') or 0, conf.get('auth_method') or 'modern')] if conf.get('auth_method') else []
+    order += [(0, 'modern'), (0, 'middle'), (0, 'legacy')]
+    seen_shift = tv_clock_shift(conf['tv'])
+    if seen_shift is not None:
+        step('The TV\'s clock', True, 'differs from the Pi by %d seconds' % seen_shift if abs(seen_shift) > 5 else 'agrees with the Pi')
+        if abs(seen_shift) > 5:
+            order += [(seen_shift, m) for m in ('modern', 'middle', 'legacy')]
+    done = set()
+    tried = 0
+    rcs = []
+
+    def attempt(shift, method):
+        nonlocal tried
+        if (shift, method) in done:
+            return None
+        done.add((shift, method))
+        tried += 1
+        rc = mqtt_probe(conf, shift, method, 3)
+        rcs.append(rc)
+        return rc
+
+    def win(shift, method):
+        conf['clock_shift'], conf['auth_method'], conf['client_uuid'] = shift, method, client_uuid(conf)
+        save_conf(conf)
+        step('A login the TV accepts', True, '%s login%s' % (method, ', clock %+d s' % shift if shift else ''))
+        return out('ok', 'The TV accepts the login.', [], shift, method)
+
+    for shift, method in order:
+        if attempt(shift, method) == 0:
+            return win(shift, method)
+    if deep:
+        for method in ('modern', 'middle', 'legacy'):
+            for shift in SHIFTS:
+                if attempt(shift, method) == 0:
+                    return win(shift, method)
+                if len(rcs) >= 6 and all(r is None for r in rcs[-6:]):
+                    break
+    refused = [r for r in rcs if r in (4, 5)]
+    step('A login the TV accepts', False, '%d tries, %s' % (tried, 'the TV refused every one (code %s)' % refused[0] if refused else 'no answer'))
+    if refused:
+        return out('auth', 'The TV refused every login the Pi could make. The usual cause is the TV\'s clock or date being wrong.',
+                   ['On the TV: Settings > System > Time, set the date and time to automatic (or correct)', 'Switch the TV off and on again', 'On the Pi: run  timedatectl  and check the time is right', 'Then link the TV again'])
+    return out('tvoff', 'The TV did not answer the login. It may be asleep.', ['Switch the TV fully on with its own remote', 'Then link the TV again'])
+
+
+def vidaa_client(conf, shift=None, method=None):
+    """The pairing library's TV client, set up the way diagnose() found works: no waiting on the TV's slow web
+    descriptor, a fixed login kind, and the clock shift."""
+    import pyvidaa.credentials as cr
     from pyvidaa.client import VidaaTV
-    from pyvidaa.protocol import auth_mode_kwargs
-    return VidaaTV(host=conf['tv'], port=int(conf['port']), mac_address=mac, brand='his', **auth_mode_kwargs('auto'))
+    from pyvidaa.protocol import AuthMethod
+    ensure_certs(conf)
+    cr.time = _Shifted(conf.get('clock_shift', 0) if shift is None else shift)
+    return VidaaTV(host=conf['tv'], port=int(conf['port']), mac_address=client_uuid(conf), brand='his', use_dynamic_auth=True,
+                   auth_method=AuthMethod(method or conf.get('auth_method') or 'modern'), auto_detect_protocol=False)
 
 
 def vidaa_login(conf, refresh=False):
@@ -349,10 +605,12 @@ def vidaa_login(conf, refresh=False):
     except Exception:
         return None
     host, port = conf['tv'], int(conf['port'])
+    if not host:
+        return None
     tok = get_token(host=host, port=port)
     if tok and (refresh or tok.get('needs_refresh')) and tok.get('refresh_token'):
         try:                                         # renew the token: the library connects with the refresh token and saves a new one
-            tv = vidaa_client(conf, conf.get('tv_mac') or tok.get('uuid') or tv_mac(conf))
+            tv = vidaa_client(conf)
             if tv.connect(timeout=10):
                 tv.refresh_token()
                 tv.disconnect()
@@ -379,6 +637,8 @@ class TV:
         self.topic_id = self.login['topic_id'] if self.login else conf['client_id'] + '$normal'
         self.renewing = False
         self.connected = False
+        self.dead = False                           # stopped on purpose: its callbacks say nothing any more
+        self.rc = None                              # the TV's last refusal, if it refused
         self.sources, self.apps = [], []
         self.volume, self.mute, self.source = None, False, None
         self.power = 'on'
@@ -396,8 +656,12 @@ class TV:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE             # the TV uses its own certificate authority
-        if conf.get('certfile') and conf.get('keyfile'):
-            ctx.load_cert_chain(os.path.expanduser(conf['certfile']), os.path.expanduser(conf['keyfile']))
+        cf, kf = cert_files(conf)
+        if cf:
+            try:
+                ctx.load_cert_chain(cf, kf)
+            except Exception as e:
+                log('The TV certificate could not be read:', e)
         self.m.tls_set_context(ctx)
         self.m.reconnect_delay_set(1, 20)
         self.m.on_connect = self._connected
@@ -405,8 +669,19 @@ class TV:
         self.m.on_message = self._message
 
     def start(self):
+        if not self.c.get('tv'):
+            return
         self.m.connect_async(self.c['tv'], int(self.c['port']), keepalive=30)
         self.m.loop_start()
+
+    def stop(self):
+        self.dead = True
+        self.connected = False
+        try:
+            self.m.disconnect()
+            self.m.loop_stop()
+        except Exception:
+            pass
 
     # topics
     def t(self, service, action):
@@ -467,19 +742,27 @@ class TV:
                 threading.Thread(target=renew, daemon=True).start()
                 return
             why = {4: 'it did not accept the login', 5: 'it did not accept the login'}.get(rc, 'code %s' % rc)
-            if rc in (4, 5) and not self.login:
-                why += '. This TV needs pairing: run  python3 ~/pmc-tv/bridge.py pair'
-            elif rc in (4, 5):
-                why += '. The pairing has expired: run  python3 ~/pmc-tv/bridge.py pair'
             log('The TV refused the connection:', why)
+            self.rc = rc
+            try:
+                client.disconnect()                  # stop retrying: the bridge decides what to do next
+            except Exception:
+                pass
+            if not self.dead:
+                self.on_event({'t': 'tvfail', 'rc': rc, 'paired': bool(self.login)})
+            return
+        if self.dead:
             return
         self.connected = True
+        self.rc = None
         log('connected to the TV')
         client.subscribe('/remoteapp/mobile/#')
         self.ask()
         self.on_event({'t': 'tv', 'value': True})
 
     def _disconnected(self, client, userdata, rc, *a):
+        if self.dead:
+            return
         if self.connected:
             log('lost the TV')
         self.connected = False
@@ -516,6 +799,11 @@ class TV:
             self.on_event({'t': 'power', 'value': 'standby'})
 
 
+REMOTE_KEYS = {'up': 'KEY_UP', 'down': 'KEY_DOWN', 'left': 'KEY_LEFT', 'right': 'KEY_RIGHT', 'ok': 'KEY_OK', 'back': 'KEY_BACK',
+               'home': 'KEY_HOME', 'options': 'KEY_MENU', 'quick': 'KEY_MENU', 'play': 'KEY_PLAY', 'pause': 'KEY_PAUSE', 'stop': 'KEY_STOP',
+               'ff': 'KEY_FF', 'rw': 'KEY_RW', 'next': 'KEY_NEXT', 'prev': 'KEY_PREV'}
+
+
 def app_info(a):
     return {'name': a.get('name'), 'id': a.get('appId') or a.get('url'), 'icon': a.get('appIcon') or a.get('icon') or a.get('iconUrl') or ''}
 
@@ -541,11 +829,141 @@ class Bridge:
         self.starts = 0
         self.streams = read_streams(conf['streams'])
         self.guide = Guide(conf.get('guide_nid', 64865))
+        self.roles = {}             # connection -> 'os' (the PMC TV page on the TV) or 'remote' (the phone)
+        self.shown = {}             # connection -> is its page on screen
+        self.link = {'status': 'wait', 'why': '', 'fix': []}
+        self.pairing = None         # the pairing session while the TV is showing a code
+        self.pairing_t0 = 0
+        self.checking = False
+
+    # the state of the link to the TV, in words the screen can show
+    def set_link(self, status, why='', fix=None):
+        new = {'status': status, 'why': why, 'fix': fix or []}
+        if new != self.link:
+            self.link = new
+            self.broadcast(dict(new, t='link'))
+
+    def os_front(self):
+        mine = [w for w, r in self.roles.items() if r == 'os']
+        return any(self.shown.get(w, True) for w in mine) if mine else False
+
+    def restart_tv(self):
+        try:
+            self.tv.stop()
+        except Exception:
+            pass
+        self.tv = TV(self.c, self.from_tv)
+        self.tv.start()
+
+    async def check_link(self, deep=False):
+        """Is the TV linked? If not, find out why and say so. deep=True also sweeps the clock and login kinds."""
+        if self.checking or self.pairing:
+            return
+        self.checking = True
+        loop = asyncio.get_running_loop()
+        try:
+            if self.tv.connected:
+                return self.set_link('ok')
+            self.set_link('wait', 'Checking the link…')
+            host = self.c.get('tv')
+            if not host or not await loop.run_in_executor(None, port_open, host, self.c['port'], 2.5):
+                d = await loop.run_in_executor(None, lambda: diagnose(self.c, log, deep=False))
+                if self.c.get('tv') and self.c['tv'] != host:
+                    self.restart_tv()
+                if d['status'] != 'ok':
+                    return self.set_link(d['status'], d['why'], d['fix'])
+            if not self.tv.connected:
+                self.restart_tv()
+                for _ in range(60):
+                    await asyncio.sleep(.1)
+                    if self.tv.connected or self.tv.rc is not None:
+                        break
+            if self.tv.connected:
+                return self.set_link('ok')
+            if self.tv.rc is not None and self.tv.login and not deep:
+                return self.set_link('auth', 'The link to the TV has run out or was removed.',
+                                     ['Open Settings > TV link', 'Choose Link the TV', 'Type the 4 digits the TV shows'])
+            d = await loop.run_in_executor(None, lambda: diagnose(self.c, log, deep=deep))
+            if d['status'] == 'ok':                          # the TV accepts our login: it only needs the code
+                return self.set_link('auth', 'The TV is ready to link.',
+                                     ['Open Settings > TV link', 'Choose Link the TV', 'Type the 4 digits the TV shows'])
+            self.set_link(d['status'], d['why'], d['fix'])
+        finally:
+            self.checking = False
+
+    async def link_loop(self):
+        await asyncio.sleep(1.5)
+        while True:
+            try:
+                if self.tv.connected:
+                    self.set_link('ok')
+                elif not (self.checking or self.pairing):
+                    await self.check_link()
+            except Exception as e:
+                log('link check failed:', e)
+            await asyncio.sleep(8 if self.link['status'] == 'ok' else 20 if self.link['status'] in ('tvoff', 'wait') else 60)
+
+    def say_pair(self, step, why=''):
+        self.broadcast({'t': 'pair', 'step': step, 'why': why})
+
+    async def pair_start(self):
+        if self.checking or (self.pairing and time.time() - self.pairing_t0 < 170):
+            return self.say_pair('fail', 'Still busy. Wait a moment and try again.')
+        self.pairing = None
+        self.checking = True
+        self.set_link('wait', 'Linking…')
+        try:
+            await asyncio.get_running_loop().run_in_executor(None, self._pair_begin)
+        finally:
+            self.checking = False
+
+    def _pair_begin(self):
+        self.tv.stop()                                       # one connection at a time while pairing
+        d = diagnose(self.c, log, deep=True)
+        if d['status'] != 'ok':
+            self.set_link(d['status'], d['why'], d['fix'])
+            self.say_pair('fail', d['why'])
+            return self.restart_tv()
+        try:
+            t = vidaa_client(self.c)
+            if not t.connect(timeout=10, try_fallback=False):
+                raise RuntimeError('The TV did not accept the connection.')
+            t.start_pairing(wait_for_pin=6)
+        except Exception as e:
+            log('pairing failed to start:', e)
+            self.say_pair('fail', 'Could not start linking: %s' % e)
+            return self.restart_tv()
+        self.pairing, self.pairing_t0 = t, time.time()
+        self.set_link('pin', 'Type the 4 digits the TV is showing.')
+        self.say_pair('pin')
+
+    async def pair_pin(self, pin):
+        t = self.pairing
+        if not t:
+            return self.say_pair('fail', 'Press Link the TV again to get a new code.')
+        ok = await asyncio.get_running_loop().run_in_executor(None, lambda: bool(t.authenticate(str(pin))))
+        try:
+            t.disconnect()
+        except Exception:
+            pass
+        self.pairing = None
+        if ok:
+            log('paired with the TV')
+            self.say_pair('done')
+            self.set_link('wait', 'Connecting…')
+        else:
+            self.say_pair('fail', 'The TV did not accept that code. Press Link the TV for a new one.')
+            self.set_link('auth', 'The TV did not accept that code.', ['Open Settings > TV link', 'Choose Link the TV', 'Type the 4 digits the TV shows'])
+        self.restart_tv()
 
     # TV -> PMC TV
     def from_tv(self, ev):
+        if ev['t'] == 'tvfail':
+            return
         if ev['t'] == 'tvstate':
             return self.watchdog(ev['data'])
+        if ev['t'] == 'tv' and ev.get('value'):
+            self.set_link('ok')
         if ev['t'] == 'tv' and ev.get('value') and self.c.get('autostart', True):
             self.ready = False                           # the TV just came on (or the Pi just started): take it over
             self.starts = 0
@@ -604,23 +1022,27 @@ class Bridge:
         self.front = True
         self.tv.launch([self.c['app_name']])
 
-    def broadcast(self, msg):
+    def broadcast(self, msg, role=None):
         if not self.loop:
             return
         data = json.dumps(msg)
         for ws in list(self.clients):
+            if role and self.roles.get(ws, 'os') != role:
+                continue
             asyncio.run_coroutine_threadsafe(safe_send(ws, data), self.loop)
 
     def state(self):
         t = self.tv
         return {'t': 'state', 'tv': t.connected, 'volume': t.volume if t.volume is not None else 30, 'mute': t.mute,
                 'source': t.source, 'power': t.power, 'sources': [tidy_source(s) for s in t.sources],
-                'streams': self.streams, 'apps': [app_info(a) for a in t.apps], 'channels': self.guide.now_next()}
+                'streams': self.streams, 'apps': [app_info(a) for a in t.apps], 'channels': self.guide.now_next(),
+                'link': self.link, 'os': self.os_front()}
 
     # PMC TV -> TV
     async def handle(self, ws, path=None):
         self.clients.add(ws)
-        log('PMC TV connected', getattr(ws, 'remote_address', ''))
+        self.roles[ws] = 'os'
+        log('connected', getattr(ws, 'remote_address', ''))
         try:
             await ws.send(json.dumps(self.state()))
             async for raw in ws:
@@ -628,15 +1050,18 @@ class Bridge:
                     m = json.loads(raw)
                 except ValueError:
                     continue
-                reply = await self.command(m)
+                reply = await self.command(m, ws)
                 if reply:
                     await ws.send(json.dumps(reply))
         except websockets.ConnectionClosed:
             pass
         finally:
             self.clients.discard(ws)
+            self.roles.pop(ws, None)
+            self.shown.pop(ws, None)
+            self.broadcast({'t': 'who', 'os': self.os_front()}, 'remote')
 
-    async def command(self, m):
+    async def command(self, m, ws=None):
         tv, t = self.tv, m.get('t')
         if t == 'ping':
             return {'t': 'pong'}
@@ -646,9 +1071,34 @@ class Bridge:
             log('left PMC TV on purpose; watchdog paused')
             return None
         if t == 'hello' or t == 'refresh':
+            if t == 'hello' and ws is not None:
+                self.roles[ws] = 'remote' if m.get('app') == 'remote' else 'os'
+                self.shown[ws] = bool(m.get('front', True))
+                self.broadcast({'t': 'who', 'os': self.os_front()}, 'remote')
             tv.ask()
             self.streams = read_streams(self.c['streams'])
             return self.state()
+        if t == 'front':                                    # the PMC TV page says whether it is on screen
+            if ws is not None:
+                self.shown[ws] = bool(m.get('value'))
+                self.broadcast({'t': 'who', 'os': self.os_front()}, 'remote')
+            return None
+        if t == 'link_check':
+            asyncio.get_running_loop().create_task(self.check_link(deep=True))
+            return None
+        if t == 'pair_start':
+            asyncio.get_running_loop().create_task(self.pair_start())
+            return None
+        if t == 'pair_pin':
+            asyncio.get_running_loop().create_task(self.pair_pin(m.get('pin', '')))
+            return None
+        if t == 'rkey':                                     # a key from the phone remote: PMC TV takes it if it is on screen, otherwise the TV does
+            k = str(m.get('key', ''))
+            if self.os_front():
+                self.broadcast({'t': 'rkey', 'key': k, 'ch': m.get('ch')}, 'os')
+            elif k in REMOTE_KEYS and tv.connected:
+                tv.key(REMOTE_KEYS[k])
+            return None
         if t == 'ready':
             self.front = True
             self.ready = True
@@ -706,7 +1156,7 @@ class Bridge:
             self.broadcast({'t': 'type', 'value': str(m.get('value', ''))[:200], 'submit': bool(m.get('submit'))})
             return None
         if t == 'nav':                                      # the remote's Home button: PMC TV's own home, never VIDAA's
-            if m.get('to') in ('home', 'livetv', 'search', 'apps', 'coe', 'settings'):
+            if m.get('to') in ('home', 'livetv', 'search', 'apps', 'settings', 'photos', 'weather', 'radio', 'clock', 'games', 'browser'):
                 self.broadcast({'t': 'nav', 'to': m['to']})
             return None
         if t == 'power':
@@ -759,7 +1209,8 @@ class Bridge:
         self.loop = asyncio.get_running_loop()
         self.tv.start()
         asyncio.get_running_loop().create_task(self.guide_loop())
-        log('PMC TV bridge on port', self.c['ws_port'], 'for TV', self.c['tv'])
+        asyncio.get_running_loop().create_task(self.link_loop())
+        log('PMC TV bridge on port', self.c['ws_port'], 'for TV', self.c['tv'] or '(not found yet)')
         async with websockets.serve(self.handle, '0.0.0.0', int(self.c['ws_port']), ping_interval=20):
             while True:
                 await asyncio.sleep(30)
@@ -806,12 +1257,7 @@ def _test(conf, seen, ev):
     if not seen.wait(10):
         print()
         print('NOT CONNECTED to the TV at %s:%s.' % (conf['tv'], conf['port']))
-        if not conf.get('certfile'):
-            print('This TV needs a certificate. Run:  python3 ~/pmc-tv/bridge.py keys   then run the test again.')
-        elif not vidaa_login(conf):
-            print('This TV needs pairing. Run:  python3 ~/pmc-tv/bridge.py pair')
-        else:
-            print('Check the TV is switched on (not in standby) and the IP address is right.')
+        print('Run:  python3 ~/pmc-tv/bridge.py doctor   (it checks each step and says what to do)')
         return
     print()
     print('CONNECTED to the TV.')
@@ -847,48 +1293,49 @@ if __name__ == '__main__':
         save_conf(conf)
         print('TV certificate saved. Now run:  python3 ~/pmc-tv/bridge.py test')
         sys.exit(0)
-    if args and args[0] == 'pair':                   # newer TVs: show a PIN on the TV and pair with it, like the VIDAA phone app
-        if not conf['tv']:
-            sys.exit('No TV address yet. Run: python3 ~/pmc-tv/bridge.py setup <TV IP address>')
+    if args and args[0] == 'doctor':                 # why will the TV not link? checks each step and says what to do
+        os.system('systemctl --user stop pmc-tv-bridge.service >/dev/null 2>&1')
+        try:
+            print('PMC TV doctor')
+            print('The Pi says it is', time.strftime('%Y-%m-%d %H:%M:%S %Z'))
+            d = diagnose(conf, print, deep=True)
+            print()
+            print('RESULT:', 'the TV accepts the login' if d['status'] == 'ok' else d['why'])
+            for i, f in enumerate(d['fix'], 1):
+                print('  %d. %s' % (i, f))
+            if d['status'] == 'ok':
+                print('Next: link the TV from PMC TV (Settings > TV link), or run  python3 ~/pmc-tv/bridge.py pair')
+        finally:
+            os.system('systemctl --user start pmc-tv-bridge.service >/dev/null 2>&1')
+        sys.exit(0)
+    if args and args[0] == 'pair':                   # link the TV with the 4-digit code, from this terminal (PMC TV's Settings does the same)
         try:
             import pyvidaa  # noqa: F401
         except Exception:
             sys.exit('The pairing library is missing. Run:  bash ~/pmc-tv/pmc-tv-update.sh  then try again.')
-        if not conf.get('certfile'):
-            sys.exit('Get the TV certificate first:  python3 ~/pmc-tv/bridge.py keys')
-        cd = Path.home() / '.config' / 'pyvidaa' / 'certs'     # where the pairing library looks for the certificate
-        cd.mkdir(parents=True, exist_ok=True)
-        (cd / 'vidaa_client.pem').write_bytes(Path(conf['certfile']).read_bytes())
-        (cd / 'vidaa_client.key').write_bytes(Path(conf['keyfile']).read_bytes())
         os.system('systemctl --user stop pmc-tv-bridge.service >/dev/null 2>&1')   # one connection at a time while pairing
-        mac = tv_mac(conf)
-        if not mac:
-            os.system('systemctl --user start pmc-tv-bridge.service >/dev/null 2>&1')
-            sys.exit('Could not find the TV on the network. Check it is switched on and the address %s is right.' % conf['tv'])
-        print('Connecting to the TV at %s (%s) ...' % (conf['tv'], mac))
-        tv = None
-        for m in (mac.upper(), mac.lower()):         # the login is built from the MAC, and VIDAA is fussy about its letter case
-            t = vidaa_client(conf, m)
-            if t.connect(timeout=15):
-                tv, mac = t, m
-                break
-            t.disconnect()
-        if not tv:
-            os.system('systemctl --user start pmc-tv-bridge.service >/dev/null 2>&1')
-            sys.exit('The TV did not accept the connection. Check the TV is on (not standby), and that the date and time\n'
-                     'are right on both the TV (Settings > System > Time) and the Pi, then try again.')
-        conf['tv_mac'] = mac
-        save_conf(conf)
-        tv.start_pairing()
-        print()
-        print('A 4-digit PIN should now be on the TV screen.')
-        pin = input('Type the PIN here and press Enter: ').strip()
-        if not tv.authenticate(pin):
+        try:
+            d = diagnose(conf, print, deep=True)
+            if d['status'] != 'ok':
+                print()
+                print(d['why'])
+                for i, f in enumerate(d['fix'], 1):
+                    print('  %d. %s' % (i, f))
+                sys.exit(1)
+            tv = vidaa_client(conf)
+            if not tv.connect(timeout=10, try_fallback=False):
+                sys.exit('The TV did not accept the connection. Run:  python3 ~/pmc-tv/bridge.py doctor')
+            tv.start_pairing(wait_for_pin=6)
+            print()
+            print('A 4-digit code should now be on the TV screen.')
+            pin = input('Type the code here and press Enter: ').strip()
+            ok = tv.authenticate(pin)
             tv.disconnect()
-            sys.exit('That PIN did not work. Run the pair command again to get a new PIN.')
-        tv.disconnect()
-        print('Paired with the TV.')
-        os.system('systemctl --user restart pmc-tv-bridge.service >/dev/null 2>&1')
+            if not ok:
+                sys.exit('That code did not work. Run the pair command again for a new one.')
+            print('The TV is linked.')
+        finally:
+            os.system('systemctl --user restart pmc-tv-bridge.service >/dev/null 2>&1')
         print('Now run:  python3 ~/pmc-tv/bridge.py test')
         sys.exit(0)
     if args and args[0] == 'set':                    # e.g. python3 bridge.py set coe_server https://...
@@ -899,9 +1346,9 @@ if __name__ == '__main__':
         save_conf(conf)
         print('Saved', args[1])
         sys.exit(0)
-    if not conf['tv']:
-        sys.exit('No TV address yet. Run: python3 bridge.py setup <TV IP address>')
     if args and args[0] == 'test':
+        if not conf['tv']:
+            sys.exit('No TV address yet. Run: python3 bridge.py doctor   (it looks for the TV)')
         test(conf)
         sys.exit(0)
     try:
