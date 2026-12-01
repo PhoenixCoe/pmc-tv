@@ -678,20 +678,6 @@ body[data-idle] #home .page{filter:none;opacity:.72;transition:opacity 5s}
 #home .gms .tile .lg{padding-bottom:calc(4*var(--v))}
 #home .gms .tile .in.gname{position:absolute;left:0;right:0;bottom:calc(1.6*var(--v));text-align:center;font-size:calc(2.4*var(--v))}
 #home .gms .tile .nm{display:none}
-/* ===== Roku 2026 spacing, measured from Roku's own home and scaled to 1080p:
-   content starts 12% in, section label calc(2.4*var(--v)), tiles calc(20*var(--v)) x calc(15*var(--v)) (4:3), calc(2.2*var(--v)) gaps, calc(4.6*var(--v)) between sections ===== */
-#home .tw{left:calc(calc(23*var(--v)) - calc(2*var(--v)));right:0;top:calc(17*var(--v))}
-#home .tiles{padding:0}
-#home .tiles .sec{font-size:calc(2.4*var(--v));opacity:.92;margin:0 0 calc(1.5*var(--v)) 0;padding:0}
-#home .tiles .grid,#home .tiles .grid.aps{display:grid;grid-template-columns:repeat(6,calc(20*var(--v)));gap:calc(2.2*var(--v));margin:0 0 calc(4.6*var(--v));padding:0;justify-content:start}
-#home .tiles .grid .tile .face::before{padding-top:75%}
-#home .tiles .grid .tile{width:calc(20*var(--v))}
-#home .tiles .grid .tile .lg.mk svg,#home .tiles .grid .tile .lg svg{max-width:64%}
-#home .tiles .grid .tile .nm{font-size:calc(1.8*var(--v));margin-top:calc(.9*var(--v))}
-#home .tiles .scs .tile .face::before{padding-top:75%}
-#home .tiles .scs .tile .lg{inset:0 0 28% 0}
-#home .tiles .grid .tile.inp .in{font-size:calc(2.4*var(--v))}
-#home .tiles .grid .tile.inp .lg{padding-bottom:calc(3*var(--v))}
 /* official app icons: the app's own icon, centred on its brand colour */
 #home .tile .lg.off{display:grid;place-items:center;position:absolute;inset:0;padding:0}
 #home .tile .lg.off img{height:64%;width:auto;aspect-ratio:1;border-radius:22%;display:block;box-shadow:0 calc(.6*var(--v)) calc(1.6*var(--v)) rgba(0,0,0,.35)}
@@ -699,5 +685,6 @@ body[data-idle] #home .page{filter:none;opacity:.72;transition:opacity 5s}
 #home .tile .lg.word i{font-size:calc(2.5*var(--v));line-height:1;white-space:normal;word-break:normal}
 #home .tiles .grid .tile[data-id=iplayer] .lg.mk svg,#home .tiles .grid .tile[data-id=bbcsounds] .lg.mk svg,#home .tiles .grid .tile[data-id=news] .lg.mk svg,#home .tiles .grid .tile[data-id=weather] .lg.mk svg{max-width:86%;width:86%;max-height:86%}
 /* Wikipedia logos are drawn for a white page, so they sit on a white tile, exactly as Wikipedia shows them */
-#home .tile .face:has(.lg.off){background:#FAFAF7 !important}
 #home .tile .lg.off img{height:auto;width:auto;max-width:74%;max-height:56%;aspect-ratio:auto;border-radius:0;box-shadow:none;object-fit:contain}
+#home .tile .lg.file{position:absolute;inset:0;display:grid;place-items:center;padding:0}
+#home .tile .lg.file img{max-width:72%;max-height:58%;width:auto;height:auto;object-fit:contain;display:block}
