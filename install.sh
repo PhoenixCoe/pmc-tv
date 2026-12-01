@@ -13,7 +13,9 @@ UNITS="$HOME/.config/systemd/user"
 
 echo "Installing what the bridge needs"
 sudo apt-get update -qq
-sudo apt-get install -y -qq python3-paho-mqtt python3-websockets curl unzip >/dev/null
+sudo apt-get install -y -qq python3-paho-mqtt python3-websockets curl unzip git python3-pip python3-yaml >/dev/null
+# the pairing library newer VIDAA TVs need (PIN pairing and renewing the pairing token)
+python3 -m pip install --user --break-system-packages -q "git+https://github.com/warrenrees/myhisense-tv@056de73cbee5d5bd2b1596a3ced4050ed93ec494" || echo "Could not install the pairing library now; the nightly update will try again."
 
 if [ "$HERE" != "$APP" ]; then
   echo "Copying PMC TV to $APP"

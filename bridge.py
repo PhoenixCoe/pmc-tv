@@ -322,13 +322,45 @@ def coe_stream(conf, messages, on_text):
     return text
 
 
+def vidaa_login(conf, refresh=False):
+    """The login a paired TV expects, from the pairing saved by 'bridge.py pair' (the pyvidaa library).
+    Newer VIDAA TVs only accept a client they have paired with a PIN, using a token that is renewed every few days.
+    Returns None when this TV has not been paired, so the old fixed login is used instead."""
+    try:
+        from pyvidaa.config.storage import get_token
+    except Exception:
+        return None
+    host, port = conf['tv'], int(conf['port'])
+    tok = get_token(host=host, port=port)
+    if tok and (refresh or tok.get('needs_refresh')) and tok.get('refresh_token'):
+        try:                                         # renew the token: the library connects with the refresh token and saves a new one
+            from pyvidaa.cli import create_tv_client
+            tv = create_tv_client(None, host)
+            if tv.connect(timeout=10):
+                tv.refresh_token()
+                tv.disconnect()
+        except Exception as e:
+            log('Could not renew the TV pairing:', e)
+        tok = get_token(host=host, port=port)
+    if not tok or not tok.get('client_id'):
+        return None
+    if not tok.get('access_token'):                  # an older TV paired without a token: it trusts the client id itself
+        return {'mqtt_id': tok['client_id'] + '_pmc', 'topic_id': tok['client_id'],
+                'username': DEFAULTS['username'], 'password': DEFAULTS['password']}
+    return {'mqtt_id': tok['client_id'], 'topic_id': tok['client_id'],
+            'username': tok.get('mqtt_username') or DEFAULTS['username'], 'password': tok['access_token']}
+
+
 class TV:
     """The TV's MQTT service. Topic paths follow the ones the VIDAA phone app uses."""
 
     def __init__(self, conf, on_event):
         self.c = conf
         self.on_event = on_event
-        self.id = conf['client_id']
+        self.login = vidaa_login(conf)
+        self.id = self.login['mqtt_id'] if self.login else conf['client_id']
+        self.topic_id = self.login['topic_id'] if self.login else conf['client_id'] + '$normal'
+        self.renewing = False
         self.connected = False
         self.sources, self.apps = [], []
         self.volume, self.mute, self.source = None, False, None
@@ -340,7 +372,10 @@ class TV:
                 self.m = mqtt.Client(mqtt.CallbackAPIVersion.VERSION1, client_id=self.id) if hasattr(mqtt, 'CallbackAPIVersion') else mqtt.Client(client_id=self.id)
         except AttributeError:                      # paho-mqtt 1.x
             self.m = mqtt.Client(client_id=self.id)
-        self.m.username_pw_set(conf['username'], conf['password'])
+        if self.login:
+            self.m.username_pw_set(self.login['username'], self.login['password'])
+        else:
+            self.m.username_pw_set(conf['username'], conf['password'])
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE             # the TV uses its own certificate authority
@@ -358,7 +393,7 @@ class TV:
 
     # topics
     def t(self, service, action):
-        return f'/remoteapp/tv/{service}/{self.id}$normal/actions/{action}'
+        return f'/remoteapp/tv/{service}/{self.topic_id}/actions/{action}'
 
     def pub(self, service, action, payload=''):
         if not isinstance(payload, str):
@@ -400,7 +435,25 @@ class TV:
     # MQTT callbacks (these run on paho's thread)
     def _connected(self, client, userdata, flags, rc, *a):
         if rc != 0:
-            why = {4: 'it did not accept the login', 5: 'it did not accept the login (this TV needs pairing)'}.get(rc, 'code %s' % rc)
+            if self.login and rc in (4, 5) and not self.renewing:
+                self.renewing = True                 # the pairing token has run out: renew it once, then try again with the new one
+                def renew():
+                    log('The TV pairing token has run out; renewing it')
+                    client.disconnect()
+                    new = vidaa_login(self.c, refresh=True)
+                    if new:
+                        self.login = new
+                        client.username_pw_set(new['username'], new['password'])
+                    client.reconnect()
+                    time.sleep(30)
+                    self.renewing = False
+                threading.Thread(target=renew, daemon=True).start()
+                return
+            why = {4: 'it did not accept the login', 5: 'it did not accept the login'}.get(rc, 'code %s' % rc)
+            if rc in (4, 5) and not self.login:
+                why += '. This TV needs pairing: run  python3 ~/pmc-tv/bridge.py pair'
+            elif rc in (4, 5):
+                why += '. The pairing has expired: run  python3 ~/pmc-tv/bridge.py pair'
             log('The TV refused the connection:', why)
             return
         self.connected = True
@@ -722,6 +775,15 @@ def test(conf):
         print(json.dumps(e)[:300])
         if e.get('t') == 'tv' and e.get('value'):
             seen.set()
+    # a paired TV allows one connection per pairing, so pause the background bridge while testing
+    os.system('systemctl --user stop pmc-tv-bridge.service >/dev/null 2>&1')
+    try:
+        _test(conf, seen, ev)
+    finally:
+        os.system('systemctl --user start pmc-tv-bridge.service >/dev/null 2>&1')
+
+
+def _test(conf, seen, ev):
     tv = TV(conf, ev)
     tv.start()
     if not seen.wait(10):
@@ -729,6 +791,8 @@ def test(conf):
         print('NOT CONNECTED to the TV at %s:%s.' % (conf['tv'], conf['port']))
         if not conf.get('certfile'):
             print('This TV needs a certificate. Run:  python3 ~/pmc-tv/bridge.py keys   then run the test again.')
+        elif not vidaa_login(conf):
+            print('This TV needs pairing. Run:  python3 ~/pmc-tv/bridge.py pair')
         else:
             print('Check the TV is switched on (not in standby) and the IP address is right.')
         return
@@ -765,6 +829,35 @@ if __name__ == '__main__':
         conf['keyfile'] = str(kd / 'rcm_pem_privkey.pkcs8')
         save_conf(conf)
         print('TV certificate saved. Now run:  python3 ~/pmc-tv/bridge.py test')
+        sys.exit(0)
+    if args and args[0] == 'pair':                   # newer TVs: show a PIN on the TV and pair with it, like the VIDAA phone app
+        if not conf['tv']:
+            sys.exit('No TV address yet. Run: python3 ~/pmc-tv/bridge.py setup <TV IP address>')
+        try:
+            from pyvidaa.cli import create_tv_client
+        except Exception:
+            sys.exit('The pairing library is missing. Run:  bash ~/pmc-tv/pmc-tv-update.sh  then try again.')
+        if not conf.get('certfile'):
+            sys.exit('Get the TV certificate first:  python3 ~/pmc-tv/bridge.py keys')
+        cd = Path.home() / '.config' / 'pyvidaa' / 'certs'     # where the pairing library looks for the certificate
+        cd.mkdir(parents=True, exist_ok=True)
+        (cd / 'vidaa_client.pem').write_bytes(Path(conf['certfile']).read_bytes())
+        (cd / 'vidaa_client.key').write_bytes(Path(conf['keyfile']).read_bytes())
+        print('Connecting to the TV at %s ...' % conf['tv'])
+        tv = create_tv_client(None, conf['tv'])
+        if not tv.connect(timeout=15):
+            sys.exit('Could not reach the TV. Make sure it is switched on (not in standby), then try again.')
+        tv.start_pairing()
+        print()
+        print('A 4-digit PIN should now be on the TV screen.')
+        pin = input('Type the PIN here and press Enter: ').strip()
+        if not tv.authenticate(pin):
+            tv.disconnect()
+            sys.exit('That PIN did not work. Run the pair command again to get a new PIN.')
+        tv.disconnect()
+        print('Paired with the TV.')
+        os.system('systemctl --user restart pmc-tv-bridge.service >/dev/null 2>&1')
+        print('Now run:  python3 ~/pmc-tv/bridge.py test')
         sys.exit(0)
     if args and args[0] == 'set':                    # e.g. python3 bridge.py set coe_server https://...
         if len(args) != 3 or args[1] not in DEFAULTS:
