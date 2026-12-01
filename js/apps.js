@@ -22,7 +22,55 @@ const PMCApps = (() => {
   const DEFAULT_DOCK = ['livetv', 'youtube', 'netflix', 'iplayer', 'itvx', 'channel4', 'disney', 'prime', 'spotify', 'browser'];
 
   // the logo inside a tile: Simple Icons path, else the app's own icon (online), else its name
+  // ---- official app icons: each app's own current icon from the App Store catalogue, loaded by the TV,
+  // kept for a week. PMC's drawn logos only show while these can't be reached.
+  const STORE = {
+    iplayer: ['BBC iPlayer', /BBC|British Broadcasting/i], itvx: ['ITVX', /^ITV/i], channel4: ['Channel 4', /Channel Four|Channel 4/i],
+    my5: ['My5', /Channel 5|Channel Five|My5/i], u: ['U - TV from UKTV', /UKTV/i], netflix: ['Netflix', /Netflix/i],
+    youtube: ['YouTube', /Google/i], disney: ['Disney+', /Disney/i], prime: ['Amazon Prime Video', /AMZN|Amazon/i],
+    appletv: ['Apple TV', /Apple/i], plex: ['Plex', /Plex/i], spotify: ['Spotify', /Spotify/i], applemusic: ['Apple Music', /Apple/i],
+    paramount: ['Paramount+', /Paramount|CBS/i], nowtv: ['NOW', /Sky|NOW TV/i], dazn: ['DAZN', /DAZN/i], rakuten: ['Rakuten TV', /Rakuten/i],
+    stv: ['STV Player', /STV/i], pluto: ['Pluto TV', /Pluto/i], tubi: ['Tubi', /Tubi/i], twitch: ['Twitch', /Twitch/i],
+    ytkids: ['YouTube Kids', /Google/i], bbcsounds: ['BBC Sounds', /BBC|British Broadcasting/i], amazonmusic: ['Amazon Music', /AMZN|Amazon/i],
+    tiktok: ['TikTok', /TikTok/i], xbox: ['Xbox', /Microsoft/i], news: ['BBC News', /BBC|British Broadcasting/i], weather: ['BBC Weather', /BBC|British Broadcasting/i],
+  };
+  const IKEY = id => 'pmc-tv-icon-' + id, WEEK = 7 * 864e5;
+  const iconOf = id => { try { const c = JSON.parse(localStorage.getItem(IKEY(id))); return c && c.url ? c.url : ''; } catch (e) { return ''; } };
+  function lookUp(id) {
+    return new Promise(res => {
+      const [term, seller] = STORE[id], cb = '__pmcIcon_' + id.replace(/\W/g, '') + Date.now(), sc = document.createElement('script');
+      const done = url => { delete window[cb]; sc.remove(); clearTimeout(t); res(url || ''); };
+      const t = setTimeout(() => done(''), 8000);
+      window[cb] = r => {
+        const words = term.toLowerCase().split(/[^a-z0-9+]+/).filter(w => w.length > 1);
+        const hit = (r && r.results || []).find(x => seller.test(x.sellerName || x.artistName || '') && words.every(w => (x.trackName || '').toLowerCase().includes(w)))
+          || (r && r.results || []).find(x => seller.test(x.sellerName || x.artistName || ''));
+        done(hit ? (hit.artworkUrl512 || hit.artworkUrl100 || '').replace(/\/\d+x\d+bb\./, '/512x512bb.') : '');
+      };
+      sc.onerror = () => done('');
+      sc.src = 'https://itunes.apple.com/search?entity=software&country=gb&limit=8&term=' + encodeURIComponent(term) + '&callback=' + cb;
+      document.head.appendChild(sc);
+    });
+  }
+  async function refreshIcons() {
+    for (const id of Object.keys(STORE)) {
+      let c = null; try { c = JSON.parse(localStorage.getItem(IKEY(id))); } catch (e) {}
+      if (c && Date.now() - c.at < WEEK) continue;
+      const url = await lookUp(id);
+      if (url) {
+        try { localStorage.setItem(IKEY(id), JSON.stringify({ url, at: Date.now() })); } catch (e) {}
+        document.querySelectorAll(`[data-id="${id}"] .face .lg`).forEach(lg => { const a = byId(id); if (a) lg.outerHTML = logo(a); });
+      }
+    }
+  }
+  setTimeout(refreshIcons, 4000);
+
   function logo(a, size = '46%') {
+    const off = !a.system && iconOf(a.id);
+    if (off) return `<span class="lg off"><img alt="" src="${off}" onerror="this.parentNode.outerHTML=this.parentNode.dataset.fb ? decodeURIComponent(this.parentNode.dataset.fb) : ''" ></span>`.replace('class="lg off"', `class="lg off" data-fb="${encodeURIComponent(drawn(a, size))}"`);
+    return drawn(a, size);
+  }
+  function drawn(a, size = '46%') {
     // our own drawn logos come first: they always load. The TV's icon is only used for apps we have no logo for,
     // and if it fails to load the app's name shows instead, never an empty tile.
     const tvIcon = !a.system && !a.mark && !a.logo && !a.icon && typeof HardwareBridge !== "undefined" && HardwareBridge.iconFor(a);

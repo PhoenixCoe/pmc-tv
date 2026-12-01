@@ -692,3 +692,9 @@ body[data-idle] #home .page{filter:none;opacity:.72;transition:opacity 5s}
 #home .tiles .scs .tile .lg{inset:0 0 28% 0}
 #home .tiles .grid .tile.inp .in{font-size:calc(2.4*var(--v))}
 #home .tiles .grid .tile.inp .lg{padding-bottom:calc(3*var(--v))}
+/* official app icons: the app's own icon, centred on its brand colour */
+#home .tile .lg.off{display:grid;place-items:center;position:absolute;inset:0;padding:0}
+#home .tile .lg.off img{height:64%;width:auto;aspect-ratio:1;border-radius:22%;display:block;box-shadow:0 calc(.6*var(--v)) calc(1.6*var(--v)) rgba(0,0,0,.35)}
+/* drawn fallbacks: names fit inside the tile, BBC marks fill it */
+#home .tile .lg.word i{font-size:calc(2.5*var(--v));line-height:1;white-space:normal;word-break:normal}
+#home .tiles .grid .tile[data-id=iplayer] .lg.mk svg,#home .tiles .grid .tile[data-id=bbcsounds] .lg.mk svg,#home .tiles .grid .tile[data-id=news] .lg.mk svg,#home .tiles .grid .tile[data-id=weather] .lg.mk svg{max-width:86%;width:86%;max-height:86%}
