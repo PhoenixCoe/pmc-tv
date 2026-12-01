@@ -10,10 +10,12 @@
   // ---- profile pictures: the person's colour with a halftone of dots ----------------------------------------------
   PMC.avatar = (p, cls) => {
     const lum = PMC.lum(p.colour), el = h('span.av' + (cls ? '.' + cls : ''), { text: (p.name || '?')[0].toUpperCase() });
-    el.style.setProperty('--c', p.colour);
+    el.style.setProperty('--c', p.colour); el.dataset.tint = p.colour;   // the waves take this colour while it is focused
     el.style.setProperty('--dot', PMC.shade(p.colour, lum > .55 ? -.16 : .14));
     el.style.setProperty('--fg', lum > .62 ? '#171717' : '#FAFAF7');
     el.style.setProperty('--shd', PMC.shade(p.colour, -.62));
+    // the hover: the picture lifts and a hard shadow of its own colour (a lighter tint, a darker one for a white picture) shows underneath
+    el.style.setProperty('--fsh', PMC.shade(p.colour, lum > .72 ? -.34 : .4));
     return el;
   };
   PMC.COLOURS = ['#337957', '#B49A57', '#B4503F', '#3F6FB4', '#7A55B4', '#2E9AA6', '#D46A8F', '#FAFAF7'];
@@ -45,14 +47,15 @@
     let done = false;
     const finish = v => { if (done) return; done = true; layer.close(); res(v); };
     const acts = (o.actions || [{ label: 'OK', value: true, primary: true }]).map(a => {
-      const b = h('button.btn' + (a.primary ? '.pri' : '') + (a.danger ? '.danger' : ''), { text: a.label });
+      const b = h('button.btn' + (a.primary ? '.pri' : '') + (a.danger ? '.danger' : '') + (a.icon ? '.wi' : ''), a.icon ? { html: PMC.icon(a.icon) + '<span>' + PMC.esc(a.label) + '</span>' } : { text: a.label });
       return PMC.f(b, { ok: () => finish(a.value) });
     });
-    const layer = PMC.overlay('dlg', h('div.dlgbox', o.icon ? h('div.dlgic', { html: PMC.icon(o.icon) }) : null, h('h2', { text: o.title || '' }), o.text ? h('p', { text: o.text }) : null, h('div.dlgacts', acts)),
+    const layer = PMC.overlay('dlg', h('div.dlgbox' + (o.danger ? '.danger' : ''), o.icon ? h('div.dlgic', { html: PMC.icon(o.icon) }) : null, h('h2', { text: o.title || '' }), o.text ? h('p', { text: o.text }) : null, h('div.dlgacts', acts)),
       { back: () => { PMC.snd('back'); finish(o.cancel === undefined ? false : o.cancel); return true; }, noFirst: true });
     PMC.focus.set(acts[o.focus != null ? o.focus : acts.length - 1], { quiet: true });
   });
-  PMC.confirm = (title, text, yes, o) => PMC.dialog(Object.assign({ title, text, actions: [{ label: 'Cancel', value: false }, { label: yes || 'OK', value: true, primary: true }], focus: 0 }, o || {}));
+  // danger: true makes the yes button red (deleting, resetting); yesIcon puts a PMC icon on it, the bin for a delete
+  PMC.confirm = (title, text, yes, o) => { o = o || {}; return PMC.dialog(Object.assign({ title, text, actions: [{ label: 'Cancel', value: false }, { label: yes || 'OK', value: true, primary: true, danger: !!o.danger, icon: o.yesIcon }], focus: 0 }, o)); };
   PMC.notice = (title, text, icon) => PMC.dialog({ title, text, icon, actions: [{ label: 'OK', value: true, primary: true }] });
 
   // a short list of choices (options on a tile, "more" on a page)

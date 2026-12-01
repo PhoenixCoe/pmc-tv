@@ -75,10 +75,16 @@
   // ---- power ----------------------------------------------------------------------------------------------------------------------------------------
   O.power = () => {
     if (PMC.layers.top() && PMC.layers.top().name === 'power') return;
-    const mk = (icon, label, act) => PMC.f(h('button.pbtn', h('span', { html: PMC.icon(icon) }), h('b', { text: label })), { ok: () => { layer.close(); setTimeout(act, 260); } });
-    const bs = [mk('rest', 'Rest', () => PMC.rest()), mk('refresh', 'Restart', () => PMC.shutdown(true)), mk('power', 'Shut down', () => PMC.shutdown(false))];
-    if (PMC.scene.id() !== 'who' && PMC.person) bs.push(mk('user', 'Switch', () => PMC.signOut()));
-    const layer = PMC.overlay('power', h('div.pwbox', h('h2', { text: 'Power' }), h('div.prow', bs)), { noFirst: true });
+    // in order of how much each one does: change person, rest the screen, restart, then turn the TV off, last and in red
+    const mk = (icon, label, sub, act, danger) => PMC.f(h('button.prw' + (danger ? '.danger' : ''), h('span.pic', { html: PMC.icon(icon) }), h('span.ptx', h('b', { text: label }), h('small', { text: sub }))), { ok: () => { layer.close(); setTimeout(act, 260); } });
+    const bs = [];
+    if (PMC.scene.id() !== 'who' && PMC.person) bs.push(mk('user', 'Switch profile', 'Back to Who’s watching', () => PMC.signOut()));
+    bs.push(mk('rest', 'Rest', 'Start the screen saver', () => PMC.rest()));
+    bs.push(mk('refresh', 'Restart', 'Reload PMC TV', () => PMC.shutdown(true)));
+    const off = mk('power', 'Shut down', 'Turn the TV off', () => PMC.shutdown(false), true);
+    bs.push(off);
+    const list = h('div.plist', bs.slice(0, -1), h('div.pdiv'), off);
+    const layer = PMC.overlay('power', h('div.pwbox', h('h2', { text: 'Power' }), list), { noFirst: true });
     PMC.focus.set(bs[0], { quiet: true });
     return layer;
   };

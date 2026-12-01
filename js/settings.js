@@ -43,7 +43,7 @@
     const toggle = on => h('i.tg' + (on ? '.on' : ''), { 'aria-label': on ? 'On' : 'Off' });
     function row(o) {
       const val = h('span.rv');
-      const b = h('button.srow' + (o.cls ? '.' + o.cls : ''), h('span.rt', h('b', { text: o.label }), o.sub ? h('small', { text: o.sub }) : null), val, o.chev ? h('span.rc', { html: PMC.icon('chevron') }) : null);
+      const b = h('button.srow' + (o.cls ? '.' + o.cls : ''), o.icon ? h('span.ri2', { html: PMC.icon(o.icon) }) : null, h('span.rt', h('b', { text: o.label }), o.sub ? h('small', { text: o.sub }) : null), val, o.chev ? h('span.rc', { html: PMC.icon('chevron') }) : null);
       const paint = () => {
         const v = typeof o.value === 'function' ? o.value() : o.value;
         PMC.clear(val);
@@ -96,7 +96,8 @@
         act('Weather place', 'The town or city for the forecast', async () => { await PMC.pickPlace(); }, { chev: false, value: () => (PMC.dev.get('weatherPlace') || {}).name || 'Not set' }),
       ],
       rest: () => [
-        pick('Rest after', 'rest', [[0, 'Never'], [5, '5 minutes'], [10, '10 minutes'], [20, '20 minutes'], [30, '30 minutes']], null, 'A moving clock on black, so no picture stays lit'),
+        pick('Screen saver', 'saver', PMC.saver.LIST, null, 'Press Rest now to see it. Black ones are kindest to an OLED'),
+        pick('Rest after', 'rest', [[0, 'Never'], [5, '5 minutes'], [10, '10 minutes'], [20, '20 minutes'], [30, '30 minutes']], null, 'How long with no button pressed'),
         pick('Turn the TV off after', 'standby', [[0, 'Never'], [10, '10 more minutes'], [15, '15 more minutes'], [30, '30 more minutes'], [60, '1 hour']], null, 'Once it has been resting'),
         tgl('Move the screen a little', 'shift', 'A few pixels every two minutes, to protect the OLED'),
         act('Rest now', '', () => setTimeout(PMC.rest, 200), { chev: false }),
@@ -106,11 +107,11 @@
       accounts: () => accountRows(),
       remote: () => remoteRows(),
       power: () => [
-        act('Rest', 'Clock on black', () => setTimeout(PMC.rest, 200), { chev: false }),
-        act('Turn the TV off', 'Standby; any button on the remote wakes it', () => { if (!B().standby()) PMC.api('/tv/standby', {}); PMC.toast('Turning the TV off', { icon: 'power' }); }, { chev: false }),
-        act('Restart PMC TV', 'Reloads everything', () => PMC.shutdown(true), { chev: false }),
-        act('Shut down', 'The screen goes dark', () => PMC.shutdown(false), { chev: false }),
-        act('Restart the Raspberry Pi', '', async () => { if (await PMC.confirm('Restart the Raspberry Pi?', 'PMC TV is back in about a minute.', 'Restart')) { PMC.api('/power/restart', {}); PMC.toast('Restarting', { icon: 'refresh' }); } }, { chev: false, cls: 'danger' }),
+        act('Rest', 'Starts the screen saver', () => setTimeout(PMC.rest, 200), { chev: false, icon: 'rest' }),
+        act('Restart PMC TV', 'Reloads everything', () => PMC.shutdown(true), { chev: false, icon: 'refresh' }),
+        act('Restart the Raspberry Pi', 'PMC TV is back in about a minute', async () => { if (await PMC.confirm('Restart the Raspberry Pi?', 'PMC TV is back in about a minute.', 'Restart')) { PMC.api('/power/restart', {}); PMC.toast('Restarting', { icon: 'refresh' }); } }, { chev: false, icon: 'device' }),
+        h('div.sgap'),
+        act('Shut down', 'Turns the TV off. Any button on the remote wakes it', () => PMC.shutdown(false), { chev: false, cls: 'danger', icon: 'power' }),
       ],
       about: () => aboutRows(),
     };
@@ -190,20 +191,32 @@
     }
     function accountRows() {
       const p = PMC.person; if (!p) return [note('Pick who is watching first.')];
+      const many = PMC.profiles.length, ci = Math.max(0, PMC.COLOURS.indexOf(p.colour));
       const rows = [h('div.sme', PMC.avatar(p, 'big'), h('div', h('b', { text: p.name }), h('small', { text: p.pin ? 'Locked with a PIN' : 'No PIN' })))];
-      rows.push(act('Name', p.name, async () => { const v = await PMC.ask({ title: 'Name', value: p.name, max: 16 }); if (v && v.trim()) change(p, { name: v.trim() }, 'Name changed'); }, { chev: false }));
-      rows.push(act('Colour', COLOUR_NAMES[Math.max(0, PMC.COLOURS.indexOf(p.colour))] || '', async () => { const i = await PMC.menu({ title: 'Colour', items: PMC.COLOURS.map((c, i) => ({ label: COLOUR_NAMES[i], icon: c === p.colour ? 'check' : null })) }); if (i >= 0) change(p, { colour: PMC.COLOURS[i] }, 'Colour changed'); }, { chev: false }));
-      rows.push(act(p.pin ? 'Change PIN' : 'Add a PIN', p.pin ? 'Four digits' : 'Keeps your profile private', async () => { const pin = await PMC.ask({ kind: 'pin', title: 'New PIN', hint: 'Four digits' }); if (pin) change(p, { pin }, 'PIN saved'); }, { chev: false }));
-      if (p.pin) rows.push(act('Remove PIN', '', () => change(p, { pin: null }, 'PIN removed'), { chev: false }));
-      rows.push(group('Everyone'));
-      rows.push(act('Switch profile', '', () => PMC.signOut(), { chev: false }));
-      if (PMC.profiles.length < 6) rows.push(act('Add a profile', '', () => PMC.go('/setup?add'), { chev: false }));
-      if (PMC.profiles.length > 1) rows.push(act('Delete ' + p.name, 'Their apps and scores go too', async () => {
-        if (!(await PMC.confirm('Delete ' + p.name + '?', 'This cannot be undone.', 'Delete', { icon: 'trash' }))) return;
-        const a = await auth(p); if (a == null) return;
-        const r = await PMC.api('/profiles/delete', { id: p.id, auth: a });
-        if (r && r.ok) { await PMC.loadPeople(); PMC.signOut(); } else PMC.toast('That PIN is not right', { icon: 'warn', bad: true });
-      }, { chev: false, cls: 'danger' }));
+      rows.push(group('Your profile'));
+      rows.push(act('Name', '', async () => { const v = await PMC.ask({ title: 'Name', value: p.name, max: 16 }); if (v && v.trim()) change(p, { name: v.trim() }, 'Name changed'); },
+        { chev: false, icon: 'pen', value: p.name }));
+      rows.push(act('Colour', '', async () => { const i = await PMC.menu({ title: 'Colour', items: PMC.COLOURS.map((c, i) => ({ label: COLOUR_NAMES[i], icon: c === p.colour ? 'check' : null })) }); if (i >= 0) change(p, { colour: PMC.COLOURS[i] }, 'Colour changed'); },
+        { chev: false, icon: 'theme', value: () => h('span.cval', h('i.sw2.on', { style: 'background:' + p.colour }), COLOUR_NAMES[ci]) }));
+      // one row for the PIN: with none it asks for one, with one it offers to change or take it off
+      const newPin = async () => { const pin = await PMC.ask({ kind: 'pin', title: p.pin ? 'New PIN' : 'Choose a PIN', hint: 'Four digits' }); if (pin) change(p, { pin }, 'PIN saved'); };
+      rows.push(act('PIN', p.pin ? 'Whoever picks you types it first' : 'Keeps your profile private', async () => {
+        if (!p.pin) return newPin();
+        const i = await PMC.menu({ title: 'PIN', items: [{ label: 'Change PIN', icon: 'lock' }, { label: 'Take the PIN off', icon: 'close' }] });
+        if (i === 0) newPin(); else if (i === 1) change(p, { pin: null }, 'PIN removed');
+      }, { chev: false, icon: 'lock', value: p.pin ? 'On' : 'Off' }));
+      rows.push(group('This TV'));
+      rows.push(act('Switch profile', 'Back to Who’s watching', () => PMC.signOut(), { chev: false, icon: 'user' }));
+      if (many < 6) rows.push(act('Add a profile', 'For someone else who uses this TV', () => PMC.go('/setup?add'), { chev: false, icon: 'plus', value: many + ' of 6' }));
+      if (many > 1) {
+        rows.push(h('div.sgap'));
+        rows.push(act('Delete ' + p.name, 'Their apps, bookmarks and scores go too', async () => {
+          if (!(await PMC.confirm('Delete ' + p.name + '?', 'This cannot be undone.', 'Delete', { icon: 'trash', danger: true, yesIcon: 'trash' }))) return;
+          const a = await auth(p); if (a == null) return;
+          const r = await PMC.api('/profiles/delete', { id: p.id, auth: a });
+          if (r && r.ok) { await PMC.loadPeople(); PMC.signOut(); } else PMC.toast('That PIN is not right', { icon: 'warn', bad: true });
+        }, { chev: false, cls: 'danger', icon: 'trash' }));
+      }
       return rows;
     }
 
@@ -232,7 +245,7 @@
           try { const t = await (await fetch('/index.html?t=' + Date.now(), { cache: 'no-store' })).text(); const live = (/core\.js\?v=([\w.]+)/.exec(t) || [])[1], mine = (/v=([\w.]+)/.exec((document.querySelector('script[src*="core.js"]') || {}).src || '') || [])[1];
             if (live && mine && live !== mine) location.reload(); else PMC.toast('You have the latest', { icon: 'check' }); } catch (e) { PMC.toast('Could not look', { icon: 'warn', bad: true }); } }, { chev: false }),
         act('Run setup again', 'Your profiles stay', () => PMC.go('/setup?again'), { chev: false }),
-        act('Reset TV settings', 'Look, sound and rest go back to the start', async () => { if (await PMC.confirm('Reset TV settings?', 'Colour, sound and rest go back to how they were. Profiles stay.', 'Reset')) { const d = PMC.scope('dev'); Object.keys(d.all()).forEach(k => d.del(k)); PMC.applyLook(); PMC.stage.waves(true, .8); PMC.toast('Reset', { icon: 'check' }); render(cat, null, true); } }, { chev: false, cls: 'danger' }),
+        act('Reset TV settings', 'Look, sound and rest go back to the start', async () => { if (await PMC.confirm('Reset TV settings?', 'Colour, sound and rest go back to how they were. Profiles stay.', 'Reset', { danger: true })) { const d = PMC.scope('dev'); Object.keys(d.all()).forEach(k => d.del(k)); PMC.applyLook(); PMC.stage.waves(true, .8); PMC.toast('Reset', { icon: 'check' }); render(cat, null, true); } }, { chev: false, cls: 'danger' }),
       ];
     }
 
@@ -289,7 +302,7 @@
       back() { if (deep) { PMC.snd('back'); leave(); return true; } return PMC.backDefault(); },
       destroy() { offPair(); offLink(); if (rail._off) rail._off(); },
     };
-    if (deep) setTimeout(() => { const f = PMC.$('.srow', panel); if (f) PMC.focus.set(f, { quiet: true, instant: true }); }, 30);
+    if (deep) setTimeout(() => { const f = PMC.$('.srow', panel); if (f) PMC.focus.set(f, { quiet: true, instant: true }); else leave(); }, 30);
     // keep the TV link and network panels live
     const offStatus = B().on('status', () => { if (cat.id === 'tv' || cat.id === 'about') render(cat, null, true); });
     const d0 = inst.destroy; inst.destroy = () => { offStatus(); d0(); };

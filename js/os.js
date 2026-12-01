@@ -31,6 +31,12 @@
     show(r.id, r.params, path, o);
     return true;
   };
+  // ---- the waves take the colour of what you are on: a person's picture, an app, a game; otherwise the TV's own colour ------------------
+  let sceneTint = null;
+  const tintOfEl = el => { try { if (!el) return null; if (el.dataset && el.dataset.tint) return el.dataset.tint; const t = el.querySelector && el.querySelector('[data-tint]'); return t ? t.dataset.tint : null; } catch (e) { return null; } };
+  PMC.retint = el => { PMC.stage.tint(tintOfEl(el) || sceneTint || PMC.dev.get('accent')); };
+  PMC.on('focus', el => { if (!PMC.resting && !PMC.booting) PMC.retint(el); });
+
   function show(id, params, path, o) {
     const f = SCENES[id]; if (!f) return;
     const old = cur, el = h('div.scene.s-' + id);
@@ -48,6 +54,10 @@
     requestAnimationFrame(() => requestAnimationFrame(() => inst.el.classList.add('in')));
     cur = inst; curId = id;
     document.body.dataset.scene = id;
+    sceneTint = null;
+    if (id === 'app') { const a = PMC.apps.BUILTIN.find(b => b.route === '/apps/' + params.app); sceneTint = PMC.apps.tintOf(a); }
+    else if (id === 'games' && params.game) sceneTint = PMC.apps.tintOf((PMC.games.DEFS || []).find(d => d.id === params.game));
+    if (!PMC.resting && !PMC.booting) PMC.retint(PMC.focus.cur && inst.el.contains(PMC.focus.cur) ? PMC.focus.cur : null);
     if (!PMC.resting && !PMC.booting && !PMC.asleep) PMC.stage.waves(PMC.dev.get('bg') === 'waves', id === 'who' || id === 'setup' ? .8 : .42);
     PMC.emit('scene', { id, path });
   }
@@ -77,29 +87,25 @@
     date: d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) }; };
 
   // ---- rest (the screensaver) ------------------------------------------------------------------------------------------------------
-  let restLayer = null, standbyT = null, saver = null;
+  let restLayer = null, standbyT = null, saver = null, stopSaver = null;
   PMC.rest = () => {
     if (PMC.resting || PMC.asleep || PMC.booting) return;
     PMC.layers.clearAbove();
     PMC.resting = true; PMC.snd('rest');
     saver = saver || $('#saver');
-    const paint = () => { const n = PMC.now(); $('.stime', saver).textContent = n.time; $('.sap', saver).textContent = n.ap; $('.sdate', saver).textContent = n.date; };
-    paint();
-    const place = () => { const c = $('.sclock', saver); c.style.left = (12 + Math.random() * 40) + '%'; c.style.top = (14 + Math.random() * 52) + '%'; };
-    place();
+    stopSaver = PMC.saver.start(saver);
     os.classList.add('away'); saver.classList.add('on');
-    PMC.stage.waves(true, 1); PMC.stage.tint(PMC.dev.get('accent'));
-    const tick = setInterval(() => { paint(); if (new Date().getSeconds() < 10) place(); }, 5000);
-    restLayer = { el: saver, noFirst: true, key() { PMC.wake(); return true; }, close() {}, _tick: tick };
+    restLayer = { el: saver, noFirst: true, key() { PMC.wake(); return true; }, close() {} };
     PMC.layers.push(restLayer);
     const mins = +PMC.dev.get('standby');
     if (mins) standbyT = setTimeout(() => { if (PMC.resting && PMC.bridge.standby()) { /* the TV goes to standby */ } else if (PMC.resting) PMC.api('/tv/standby', {}); }, mins * 60000);
   };
   PMC.wake = () => {
     if (!PMC.resting) return;
-    PMC.resting = false; clearTimeout(standbyT); clearInterval(restLayer._tick);
+    PMC.resting = false; clearTimeout(standbyT);
     PMC.layers.pop(restLayer); restLayer = null;
-    PMC.snd('wake'); saver.classList.remove('on'); os.classList.remove('away');
+    PMC.snd('wake'); saver.classList.remove('on'); os.classList.remove('away'); PMC.retint(PMC.focus.cur);
+    const put = stopSaver; stopSaver = null; setTimeout(put, 1300);   // once it has faded out
     PMC.stage.waves(PMC.dev.get('bg') === 'waves', .8);
     PMC.lastInput = Date.now();
   };
@@ -137,10 +143,10 @@
     if (pr && Array.isArray(pr.profiles)) { PMC.profiles = pr.profiles; PMC.lastId = pr.last; }
     return PMC.profiles;
   };
-  PMC.signIn = async p => {
+  PMC.signIn = async (p, quiet) => {
     await PMC.me.use(p.id); PMC.person = p;
     PMC.api('/profiles/last', { id: p.id });
-    PMC.snd('select');
+    if (!quiet) PMC.snd('select');
     const to = PMC.pending || '/home'; PMC.pending = null;
     PMC.go(to);
     PMC.emit('signin', p);
@@ -149,6 +155,8 @@
     const wanted = location.pathname;
     if (!PMC.system.setupV || PMC.system.setupV < 2 || !PMC.profiles.length) { PMC.go('/setup', { replace: true }); return; }
     if (resolve(wanted) && wanted !== '/' && wanted !== '/who' && wanted !== '/setup') PMC.pending = wanted;
+    // one person on this TV, and no PIN: no need to ask who is watching. Their picture (rail, top left) still leads to Who’s watching, where more people can be added
+    if (PMC.profiles.length === 1 && !PMC.profiles[0].pin) { PMC.signIn(PMC.profiles[0], true); return; }
     PMC.go('/who', { replace: true });
   };
 

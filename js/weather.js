@@ -45,13 +45,13 @@
     ui.addEventListener('scroll', () => app.classList.toggle('sc', ui.scrollTop > 30));
     let token = 0, now = null, shown = '', wind = 6;
 
-    // change the sky. When the kind of weather changes the new sky arrives in comic-book dots over the old one.
+    // change the sky. When the kind of weather changes the new sky fades in over the old one.
     function sky(kind, night, instant) {
       const key = kind + (night ? 'n' : 'd');
       if (key === shown) return; shown = key;
       if (!instant) { under.style.imageRendering = canvas.style.imageRendering; under.getContext('2d').drawImage(canvas, 0, 0); }
       scene.set(kind, { night, wind, cold: !!(now && now.num < 10), seed: 11 });
-      if (!instant) { canvas.classList.remove('cin'); void canvas.offsetWidth; canvas.classList.add('cin'); }
+      if (!instant) { canvas.classList.remove('skyin'); void canvas.offsetWidth; canvas.classList.add('skyin'); }
     }
 
     // what the big number and the words show: now, an hour you moved to, or a day

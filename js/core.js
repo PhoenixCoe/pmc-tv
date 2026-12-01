@@ -122,7 +122,7 @@
   };
   PMC.DEFAULTS = {
     accent: '#337957', bg: 'waves', tile: 5, text: 1, labels: 'auto', reduce: false, clock24: true,
-    sounds: true, soundLevel: 1, bootSound: true, shift: true, rest: 10, standby: 15, restStyle: 'waves',
+    sounds: true, soundLevel: 1, bootSound: true, shift: true, rest: 10, standby: 15, saver: 'clock',
     secSources: true, secGames: true, secShortcuts: true, recentFirst: true, weatherPlace: null,
   };
   PMC.dev = { get: k => { const v = PMC.scope('dev').get(k); return v === undefined ? PMC.DEFAULTS[k] : v; }, set: (k, v) => PMC.scope('dev').set(k, v) };
@@ -141,14 +141,14 @@
     r.style.setProperty('--accent-dim', PMC.shade(a, -.55));
     r.style.setProperty('--accent-ink', PMC.lum(a) > .6 ? '#171717' : '#FAFAF7');
     r.style.setProperty('--cols', +PMC.dev.get('tile') + 1);
-    r.style.fontSize = (1.85 * PMC.dev.get('text')) + 'vh';
+    r.style.fontSize = (1.6 * PMC.dev.get('text')) + 'vh';
     document.body.classList.toggle('reduce', !!PMC.dev.get('reduce'));
     PMC.emit('look');
   };
 
   // the version this page was loaded as
   PMC.version = '';
-  fetch('/VERSION', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { PMC.version = (t || '').trim(); PMC.emit('version', PMC.version); }).catch(() => {});
+  fetch('/VERSION', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { t = (t || '').trim(); PMC.version = /^[0-9A-Za-z._-]{1,32}$/.test(t) ? t : ''; PMC.emit('version', PMC.version); }).catch(() => {});
 
   window.__pmcErrors = [];
   addEventListener('error', e => window.__pmcErrors.push(String(e.message)));

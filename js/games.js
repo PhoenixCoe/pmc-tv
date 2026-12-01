@@ -119,35 +119,83 @@
     create(mode) {
       const N = +mode, S = N === 3 ? 180 : N === 4 ? 150 : 124, GAP = 12, BW = N * S + (N + 1) * GAP, OX = (W - BW) / 2 - 150, OY = (H - BW) / 2;
       let grid = Array.from({ length: N }, () => Array(N).fill(0)), prev = null, pops = {}, won = false, moved = 0;
-      const add = () => { const e = []; grid.forEach((r, y) => r.forEach((v, x) => { if (!v) e.push([x, y]); })); if (!e.length) return; const [x, y] = pick(e); grid[y][x] = Math.random() < .9 ? 2 : 4; pops[x + ',' + y] = .18; };
-      add(); add();
-      const line = a => { const f = a.filter(Boolean); let sc = 0; for (let i = 0; i < f.length - 1; i++) if (f[i] === f[i + 1]) { f[i] *= 2; sc += f[i]; f.splice(i + 1, 1); } while (f.length < N) f.push(0); return [f, sc]; };
+      // a move slides every tile from where it was to where it lands (SLIDE seconds), then merged tiles bump and the new tile pops in
+      const SLIDE = .12, POP = .18;
+      let anim = null;
+      const key2 = (x, y) => x + ',' + y;
+      const add = () => { const e = []; grid.forEach((r, y) => r.forEach((v, x) => { if (!v) e.push([x, y]); })); if (!e.length) return null; const [x, y] = pick(e); grid[y][x] = Math.random() < .9 ? 2 : 4; return key2(x, y); };
+      add(); add(); for (const k in pops) delete pops[k];
+      grid.forEach((r, y) => r.forEach((v, x) => { if (v) pops[key2(x, y)] = { t: POP, kind: 'spawn' }; }));
       const can = () => { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { if (!grid[y][x]) return true; if (x < N - 1 && grid[y][x] === grid[y][x + 1]) return true; if (y < N - 1 && grid[y][x] === grid[y + 1][x]) return true; } return false; };
       const g = {
         score: 0, over: false, level: 1,
+        // skip to the end of the slide so a quick next press never waits
+        settle() {
+          if (!anim) return;
+          const A = anim; anim = null; pops = {};
+          A.merged.forEach(k => { pops[k] = { t: POP, kind: 'merge' }; });
+          if (A.spawn) pops[A.spawn] = { t: POP, kind: 'spawn' };
+          if (A.over) g.over = true;
+        },
         key(k) {
-          if (k === 'ok') { if (prev) { grid = prev.grid; g.score = prev.score; prev = null; } return true; }
+          if (k === 'ok') { g.settle(); if (prev) { grid = prev.grid; g.score = prev.score; prev = null; pops = {}; g.over = false; } return true; }
           if (['up', 'down', 'left', 'right'].indexOf(k) < 0) return false;
-          const before = JSON.stringify(grid), snap = { grid: grid.map(r => r.slice()), score: g.score };
+          g.settle();
+          const snap = { grid: grid.map(r => r.slice()), score: g.score }, next = Array.from({ length: N }, () => Array(N).fill(0)), tiles = [], merged = [];
+          let sc = 0, changed = false;
           for (let i = 0; i < N; i++) {
-            let a = k === 'left' || k === 'right' ? grid[i].slice() : grid.map(r => r[i]);
-            if (k === 'right' || k === 'down') a.reverse();
-            let [b, sc] = line(a); g.score += sc; if (sc) PMC.snd('select');
-            if (k === 'right' || k === 'down') b.reverse();
-            if (k === 'left' || k === 'right') grid[i] = b; else b.forEach((v, y) => { grid[y][i] = v; });
+            // cell j of this line counted from the wall the tiles move toward
+            const at = j => k === 'left' ? [j, i] : k === 'right' ? [N - 1 - j, i] : k === 'up' ? [i, j] : [i, N - 1 - j];
+            const src = [];
+            for (let j = 0; j < N; j++) { const [x, y] = at(j); if (grid[y][x]) src.push({ v: grid[y][x], x, y }); }
+            for (let n = 0, t = 0; n < src.length; n++, t++) {
+              const a = src[n], b = src[n + 1], [tx, ty] = at(t);
+              if (b && b.v === a.v) {
+                tiles.push({ v: a.v, fx: a.x, fy: a.y, tx, ty }, { v: b.v, fx: b.x, fy: b.y, tx, ty });
+                next[ty][tx] = a.v * 2; sc += a.v * 2; merged.push(key2(tx, ty)); n++; changed = true;
+              } else {
+                tiles.push({ v: a.v, fx: a.x, fy: a.y, tx, ty }); next[ty][tx] = a.v;
+                if (a.x !== tx || a.y !== ty) changed = true;
+              }
+            }
           }
-          if (JSON.stringify(grid) !== before) { prev = snap; add(); moved++; if (!won && grid.some(r => r.indexOf(2048) >= 0)) { won = true; PMC.toast('2048! Keep going if you like', { icon: 'star' }); } if (!can()) g.over = true; }
+          if (!changed) return true;
+          grid = next; prev = snap; g.score += sc; if (sc) PMC.snd('select');
+          const spawn = add(); moved++;
+          if (!won && grid.some(r => r.indexOf(2048) >= 0)) { won = true; PMC.toast('2048! Keep going if you like', { icon: 'star' }); }
+          anim = { tiles, merged, spawn, over: !can(), t: 0 };
+          if (document.body.classList.contains('reduce')) g.settle();
           return true;
         },
-        update(dt) { for (const k in pops) { pops[k] -= dt; if (pops[k] <= 0) delete pops[k]; } },
+        update(dt) {
+          if (anim) { anim.t += dt / SLIDE; if (anim.t >= 1) g.settle(); }
+          for (const k in pops) { pops[k].t -= dt; if (pops[k].t <= 0) delete pops[k]; }
+        },
         draw(c) {
           c.fillStyle = '#14130E'; c.fillRect(0, 0, W, H);
           c.fillStyle = '#26241A'; c.fillRect(OX, OY, BW, BW);
-          for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-            const px = OX + GAP + x * (S + GAP), py = OY + GAP + y * (S + GAP); c.fillStyle = '#322F22'; c.fillRect(px, py, S, S);
-            const v = grid[y][x]; if (!v) continue;
-            const k = pops[x + ',' + y] ? 1 - pops[x + ',' + y] / .18 * .25 : 1, sz = S * k, off = (S - sz) / 2, [bg, fg] = TILE[v] || ['#FAFAF7', '#171717'];
-            blk(c, px + off, py + off, sz, sz, bg); txt(c, String(v), px + S / 2, py + S / 2 + 4, v < 100 ? S * .42 : v < 1000 ? S * .34 : S * .27, fg, 'center');
+          const cx = x => OX + GAP + x * (S + GAP), cy = y => OY + GAP + y * (S + GAP);
+          for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { c.fillStyle = '#322F22'; c.fillRect(cx(x), cy(y), S, S); }
+          const tile = (v, px, py, k) => {
+            const sz = S * k, off = (S - sz) / 2, [bg, fg] = TILE[v] || ['#FAFAF7', '#171717'];
+            blk(c, px + off, py + off, sz, sz, bg); txt(c, String(v), px + S / 2, py + S / 2 + 4, (v < 100 ? S * .42 : v < 1000 ? S * .34 : S * .27) * k, fg, 'center');
+          };
+          if (anim) {
+            // sliding: the old tiles travel, the merged and new ones wait until they arrive
+            const e = 1 - Math.pow(1 - Math.min(1, anim.t), 3);
+            anim.tiles.forEach(t => tile(t.v, cx(t.fx + (t.tx - t.fx) * e), cy(t.fy + (t.ty - t.fy) * e), 1));
+          } else {
+            const top = [];
+            for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+              const v = grid[y][x]; if (!v) continue;
+              const p = pops[key2(x, y)];
+              if (p) top.push([v, x, y, p]); else tile(v, cx(x), cy(y), 1);
+            }
+            // bumping and arriving tiles are drawn last so a bump is never cut off by a neighbour
+            top.forEach(([v, x, y, p]) => {
+              const u = 1 - p.t / POP;
+              tile(v, cx(x), cy(y), p.kind === 'merge' ? 1 + .12 * Math.sin(Math.PI * u) : .7 + .3 * (1 - Math.pow(1 - u, 3)));
+            });
           }
           txt(c, 'MOVES', 960, 200, 34, '#9A9378'); txt(c, String(moved), 960, 248, 60, col.white);
           txt(c, 'PRESS OK TO UNDO', 960, 470, 26, '#9A9378', 'left', TF); txt(c, prev ? 'One move back' : 'Nothing to undo', 960, 506, 24, prev ? col.gold : '#55503E', 'left', TF);
@@ -317,7 +365,7 @@
     const rail = PMC.rail('home'); const page = h('div.page', { 'data-scroll': 'v' });
     el.appendChild(h('div.home', rail, h('div.hbody', page)));
     page.appendChild(h('div.phead', h('h1', { text: 'Games' }), h('p', { text: 'Each one remembers your best score.' })));
-    const g = h('div.agrid');
+    const g = h('div.agrid.gg');
     LIST_DEFS.forEach(d => { const a = LIST.find(x => x.id === d.id); const hi = Math.max.apply(null, d.modes.map(m => best(d.id, m.id))); g.appendChild(PMC.f(h('button.tile', { data: { key: d.id } }, PMC.apps.art(a), h('span.lbl', { text: d.name + (hi ? '  ·  ' + hi : '') })), { ok: () => PMC.go('/games/' + d.id) })); });
     page.appendChild(g);
     return PMC.railScene(el, rail, page, { first: () => PMC.$('.tile', page) });

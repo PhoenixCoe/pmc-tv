@@ -27,7 +27,10 @@
     T('youtubemusic', 'YouTube Music', '#000000', 'youtubemusic.svg', 'h', ['YouTube Music'], 'https://music.youtube.com'),
     T('tiktok', 'TikTok', '#000000', 'tiktok.svg', 'h', ['TikTok'], 'https://www.tiktok.com'),
   ];
-  const BI = (id, name, icon, bg, fg, route, desc, extra) => Object.assign({ id, name, kind: 'builtin', icon, bg, fg: fg || '#FAFAF7', route, desc, svg: PMC.appArt && PMC.appArt[id] }, extra || {});
+  // the waves behind a screen take an app's colour while you are on it; the ones whose tile is black give their logo's colour (approximate)
+  const TINT = { netflix: '#E50914', primevideo: '#00A8E1', iplayer: '#F54997', itvx: '#C6E52C', channel4: '#7EE0A0', stv: '#2D8CFF', appletv: '#BDBDB6', pluto: '#FFD500', plex: '#E5A00D', dazn: '#E0E000', amazonmusic: '#25D1DA', youtubemusic: '#FF0000', tiktok: '#FE2C55' };
+  TV.forEach(a => { if (TINT[a.id]) a.tint = TINT[a.id]; });
+  const BI = (id, name, icon, bg, fg, route, desc, extra) => Object.assign({ id, name, kind: 'builtin', icon, bg, fg: fg || '#FAFAF7', route, desc }, extra || {});
   const BUILTIN = [
     BI('livetv', 'Live TV', 'livetv', 'linear-gradient(160deg,#2E7D5A,#0E2A1F)', null, '/apps/live', 'Channels and what is on'),
     BI('browser', 'Browser', 'globe', 'linear-gradient(160deg,#3C74C2,#14294A)', null, '/apps/browser', 'Websites and search'),
@@ -90,13 +93,17 @@
   };
   A.removeWeb = id => PMC.me.set('webapps', PMC.me.get('webapps', []).filter(w => w.id !== id));
 
+  A.tintOf = a => { if (!a) return null; if (a.tint) return a.tint; const m = /#[0-9a-fA-F]{6}/.exec(a.bg || ''); return m && PMC.lum(m[0]) > .2 ? m[0] : null; };
+
   // ---- the picture on a tile ------------------------------------------------------------------------------------
   A.art = a => {
     const el = PMC.h('span.art');
     el.style.background = a.bg;
+    const tn = A.tintOf(a); if (tn) el.dataset.tint = tn;
     el.style.color = a.fg || '#FAFAF7';
     if (a.file) el.appendChild(PMC.h('img.lg.' + (a.fit || 'w'), { src: '/logos/apps/' + a.file, alt: a.name, draggable: 'false' }));
-    else if (a.svg) el.appendChild(PMC.h('span.bi.gsvg' + (a.kind === 'builtin' ? '.appart' : ''), { html: a.svg }));
+    else if (a.svg) el.appendChild(PMC.h('span.bi.gsvg', { html: a.svg }));
+    else if (a.kind === 'builtin' && a.icon) el.appendChild(PMC.h('span.bi.pi', { html: PMC.icon(a.icon) }, PMC.h('b.bt', { text: a.name })));   // PMC's own apps: a big PMC icon with the name on the tile
     else if (a.icon) el.appendChild(PMC.h('span.bi', { html: PMC.icon(a.icon) }));
     else if (a.letter) el.appendChild(PMC.h('span.bl', { text: a.letter }));
     return el;

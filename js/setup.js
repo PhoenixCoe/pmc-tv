@@ -7,14 +7,14 @@
   const { h } = PMC;
   const A = () => PMC.apps, B = () => PMC.bridge, S = () => PMC.bridge.state;
   const COLOUR_NAMES = ['Green', 'Gold', 'Red', 'Blue', 'Purple', 'Teal', 'Pink', 'White'];
-  const PROFILE = ['name', 'colour', 'pin'];
+  const PROFILE = ['profile'];
 
   PMC.scene('setup', (params, el) => {
     const q = (PMC.path.split('?')[1] || '');
     const mode = /\badd\b/.test(q) ? 'add' : /\bagain\b/.test(q) ? 'again' : 'first';
-    const ids = mode === 'add' ? PROFILE : mode === 'again' ? ['look', 'network', 'link', 'remote', 'done'] : ['hi', 'name', 'colour', 'pin', 'look', 'network', 'link', 'apps', 'remote', 'done'];
+    const ids = mode === 'add' ? PROFILE : mode === 'again' ? ['look', 'network', 'link', 'remote', 'done'] : ['hi', 'profile', 'look', 'network', 'link', 'apps', 'remote', 'done'];
     const asks = ids.filter(i => i !== 'hi' && i !== 'done');
-    const st = { name: '', colour: PMC.COLOURS[Math.min(PMC.profiles.length, 6)], pin: '' };
+    const st = { name: '', colour: PMC.COLOURS.find(c => !PMC.profiles.some(p => p.colour === c)) || PMC.COLOURS[0], pin: '' };
     let idx = 0, offs = [], made = null, busy = false, cur = null;
     const prog = h('ol.su-prog'), main = h('main.su-main'), foot = h('footer.su-nav');
     el.appendChild(h('div.setup', h('img.wmark', { src: '/logos/pmc-mark-white.svg', alt: 'PMC' }), main, prog));
@@ -51,27 +51,21 @@
     const STEPS = {
       hi: () => ({ title: 'Hi. This is PMC TV.', sub: 'A few quick questions to set it up. It takes about two minutes.', mark: true, label: 'Let’s go' }),
 
-      name: () => {
+      // everything a person needs, on one screen: their picture changes as they type and pick, so it is clear what they are making
+      profile: () => {
+        const prev = h('div.pprev'), paintPrev = () => { PMC.clear(prev); prev.appendChild(PMC.avatar({ name: st.name || '?', colour: st.colour }, 'big')); };
         const f = PMC.f(h('button.su-field', { data: { key: 'name' } }), { ok: async () => { const v = await PMC.ask({ title: 'Your name', value: st.name, max: 16, hint: 'Up to 16 letters' }); if (v != null) { st.name = v.trim(); paint(); } } });
-        const paint = () => { f.textContent = st.name || 'Your first name'; f.classList.toggle('empty', !st.name); };
-        paint();
-        return { title: 'What should I call you?', sub: 'Everyone gets their own apps, bookmarks and scores.', body: f, focus: f, next: () => { if (!st.name) { PMC.toast('Type a name first', { icon: 'warn', bad: true }); return false; } } };
-      },
-
-      colour: () => {
-        const prev = h('div.pprev'), paint = () => { PMC.clear(prev); prev.appendChild(PMC.avatar({ name: st.name || '?', colour: st.colour }, 'big')); };
-        const sw = swatches(st.colour, c => { st.colour = c; paint(); });
-        paint();
-        return { title: 'Pick your colour.', sub: 'This is you on the Who’s watching screen.', body: h('div.su-col', prev, sw), focus: sw.selected() };
-      },
-
-      pin: () => {
-        const g = radio([['none', 'No PIN'], ['pin', () => st.pin ? 'PIN is set' : 'Add a PIN']], () => st.pin ? 'pin' : 'none', async v => {
+        const paint = () => { f.textContent = st.name || 'Your first name'; f.classList.toggle('empty', !st.name); paintPrev(); };
+        const sw = swatches(st.colour, c => { st.colour = c; paintPrev(); });
+        const pin = radio([['none', 'No PIN'], ['pin', () => st.pin ? 'PIN is set' : 'Add a PIN']], () => st.pin ? 'pin' : 'none', async v => {
           if (v === 'none') { st.pin = ''; return; }
           const p = await PMC.ask({ kind: 'pin', title: 'Choose a PIN', hint: 'Four digits' });
           if (!p) return false; st.pin = p;
         });
-        return { title: 'Lock it with a PIN?', sub: 'Only if you want to. Whoever picks you has to type it.', body: g, focus: g.selected(), label: mode === 'add' ? 'Create' : 'Next', next: createProfile };
+        paint();
+        const form = h('div.su-form', group('Name', f), group('Colour', sw), group('PIN, if you want one', pin));
+        return { title: mode === 'add' ? 'Add someone.' : 'Make your profile.', sub: 'Apps, bookmarks and scores are kept for each person.', body: h('div.su-prof', prev, form), focus: f, label: 'Create',
+          next: () => { if (!st.name) { PMC.toast('Type a name first', { icon: 'warn', bad: true }); PMC.focus.set(f); return false; } return createProfile(); } };
       },
 
       look: () => {
@@ -148,7 +142,7 @@
       const r = await PMC.api('/profiles/create', { name: st.name, colour: st.colour, pin: st.pin || undefined });
       if (!r || !r.ok) { PMC.toast({ taken: 'Someone already has that name', full: 'That is the most people', name: 'Letters, numbers and spaces only' }[r && r.error] || 'That did not work', { icon: 'warn', bad: true }); return false; }
       await PMC.loadPeople(); made = PMC.profiles.find(p => p.id === r.id);
-      if (mode === 'add') { PMC.go('/who', { replace: true }); return false; }
+      if (mode === 'add') { PMC.lastId = made.id; PMC.go('/who', { replace: true }); return false; }   // back to Who’s watching, with the new person lit
       await PMC.me.use(made.id); PMC.person = made;
     }
 
@@ -180,6 +174,8 @@
       const back = (idx > 0 || mode !== 'first') ? PMC.f(h('button.btn.su-back', ico('chevron', 'fl'), h('span', { text: 'Back' })), { ok: () => go(-1) }) : h('span');
       foot.appendChild(back); foot.appendChild(next); main.appendChild(foot);
 
+      // from the last thing on the screen, Down goes to the main button (not to Back, which only happens to be nearer)
+      if (s.body) { const all = PMC.focus.all(s.body); const low = Math.max(0, ...all.map(e => e.getBoundingClientRect().bottom)); all.forEach(e => { if (e.getBoundingClientRect().bottom > low - 4) e._to = { down: next }; }); }
       PMC.focus.cur = null;
       PMC.focus.set(s.focus || next, { quiet: true, instant: true });
     }

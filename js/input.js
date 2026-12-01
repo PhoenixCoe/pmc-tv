@@ -185,6 +185,9 @@
     root = root || (top && top.el) || document.body;
     const cur = F.cur;
     if (!cur || !root.contains(cur) || !usable(cur)) return !!F.first(root);
+    // a screen can say where a direction should go from one element (el._to = { down: other }), for when the nearest one is the wrong one
+    const to = cur._to && cur._to[dir];
+    if (to && root.contains(to) && usable(to)) { F.set(to); return true; }
     const c = rectOf(cur), inRail = !!cur.closest('.rail');
     let best = null, bs = Infinity;
     F.all(root).forEach(el => {

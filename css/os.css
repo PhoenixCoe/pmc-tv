@@ -8,7 +8,7 @@
 :root{--ink:#171717;--ink2:#1f1f1f;--line:#2b2b2b;--white:#FAFAF7;--dim:#97978f;--accent:#337957;--accent-dim:#1A4934;--accent-ink:#FAFAF7;--gold:#B49A57;--red:#B4503F;--ok:#4E9A6E;--warn:#E8C98A;
   --d:"PMC Symbols L2","PMC Header","Big Shoulders Display",Impact,sans-serif;--t:"PMC Symbols L4 Upright","PMC Font","IBM Plex Mono",monospace;--x:cubic-bezier(.16,1,.3,1);--e:cubic-bezier(.7,0,.2,1)}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html{font-size:1.85vh;background:#000}
+html{font-size:1.6vh;background:#000}
 body{width:100vw;height:100vh;overflow:hidden;background:#000;color:var(--white);font-family:var(--t);font-size:1.15rem;line-height:1.4;cursor:none;user-select:none;-webkit-user-select:none;font-synthesis:none}
 body.mouse{cursor:default}
 button{all:unset;box-sizing:border-box;cursor:pointer;font-family:inherit}
@@ -19,19 +19,25 @@ h1,h2,h3{font-family:var(--d);text-transform:uppercase;font-weight:400;letter-sp
 #gl{position:fixed;left:0;top:0;width:100%;height:100%;display:block;background:#000}
 #os{position:fixed;left:0;top:0;right:0;bottom:0;opacity:0;transition:opacity .6s,transform 1.2s}
 body.up #os{opacity:1}
-#os.away{opacity:0;pointer-events:none}
+body.up #os.away,#os.away{opacity:0;pointer-events:none}
 #main{position:absolute;left:0;top:0;right:0;bottom:0}
 .scene{position:absolute;left:0;top:0;right:0;bottom:0}
 .scene .hbody,.scene .app,.scene.s-who,.scene.s-setup{opacity:0}
 .scene.in .hbody,.scene.in .app,.scene.s-who.in,.scene.s-setup.in{opacity:1}
 .scene.out{pointer-events:none}.scene.out .hbody,.scene.out .app,.scene.s-who.out,.scene.s-setup.out{opacity:1}
-.scene.s-who.in,.scene.s-setup.in{animation:cin .42s steps(1,end) both;-webkit-mask-size:1.1rem 1.1rem;mask-size:1.1rem 1.1rem}
-.scene.s-who.out,.scene.s-setup.out{animation:cout .22s steps(1,end) both;-webkit-mask-size:1.1rem 1.1rem;mask-size:1.1rem 1.1rem}
-/* comic-book fades: halftone dots grow in and shrink out in a few hard steps, never a smooth opacity fade */
-@keyframes cin{0%{-webkit-mask-image:radial-gradient(circle closest-side,#000 0%,transparent 0%);mask-image:radial-gradient(circle closest-side,#000 0%,transparent 0%)}17%{-webkit-mask-image:radial-gradient(circle closest-side,#000 28%,transparent 28%);mask-image:radial-gradient(circle closest-side,#000 28%,transparent 28%)}33%{-webkit-mask-image:radial-gradient(circle closest-side,#000 52%,transparent 52%);mask-image:radial-gradient(circle closest-side,#000 52%,transparent 52%)}50%{-webkit-mask-image:radial-gradient(circle closest-side,#000 76%,transparent 76%);mask-image:radial-gradient(circle closest-side,#000 76%,transparent 76%)}67%{-webkit-mask-image:radial-gradient(circle closest-side,#000 100%,transparent 100%);mask-image:radial-gradient(circle closest-side,#000 100%,transparent 100%)}83%{-webkit-mask-image:radial-gradient(circle closest-side,#000 128%,transparent 128%);mask-image:radial-gradient(circle closest-side,#000 128%,transparent 128%)}100%{-webkit-mask-image:none;mask-image:none}}
-@keyframes cout{0%{-webkit-mask-image:radial-gradient(circle closest-side,#000 128%,transparent 128%);mask-image:radial-gradient(circle closest-side,#000 128%,transparent 128%)}25%{-webkit-mask-image:radial-gradient(circle closest-side,#000 92%,transparent 92%);mask-image:radial-gradient(circle closest-side,#000 92%,transparent 92%)}50%{-webkit-mask-image:radial-gradient(circle closest-side,#000 60%,transparent 60%);mask-image:radial-gradient(circle closest-side,#000 60%,transparent 60%)}75%{-webkit-mask-image:radial-gradient(circle closest-side,#000 28%,transparent 28%);mask-image:radial-gradient(circle closest-side,#000 28%,transparent 28%)}100%{-webkit-mask-image:radial-gradient(circle closest-side,#000 0%,transparent 0%);mask-image:radial-gradient(circle closest-side,#000 0%,transparent 0%)}}
-.cin,.scene.in .hbody,.scene.in .app,.ov.on,.toast.on,#vol.on{animation:cin .42s steps(1,end) both;-webkit-mask-size:1.1rem 1.1rem;mask-size:1.1rem 1.1rem}
-.cout,.scene.out .hbody,.scene.out .app,.ov.off,.toast.off{animation:cout .22s steps(1,end) both;-webkit-mask-size:1.1rem 1.1rem;mask-size:1.1rem 1.1rem}
+.scene.s-who.in,.scene.s-setup.in{animation:fin .26s var(--x) both}
+.scene.s-who.out,.scene.s-setup.out{animation:fout .14s ease-in both}
+/* plain, quick fades: a screen eases in, an old one is gone in a blink; dialogs and small bars also rise a little, nothing else moves */
+@keyframes fin{from{opacity:0}to{opacity:1}}
+@keyframes fout{from{opacity:1}to{opacity:0}}
+@keyframes rise{from{opacity:0;transform:translateY(.7rem)}to{opacity:1;transform:none}}
+@keyframes vrise{from{opacity:0;transform:translate(-50%,.6rem)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes sink{from{opacity:1;transform:none}to{opacity:0;transform:translateY(.4rem)}}
+.cin,.scene.in .hbody,.scene.in .app,.ov.on{animation:fin .26s var(--x) both}
+.cout,.scene.out .hbody,.scene.out .app,.ov.off{animation:fout .14s ease-in both}
+.toast.on{animation:rise .24s var(--x) both}
+#vol.on{animation:vrise .22s var(--x) both}
+.toast.off{animation:sink .16s ease-in both}
 body.reduce *,body.reduce *::before{transition-duration:0s!important;animation-duration:0s!important}
 .crash{position:absolute;left:0;right:0;top:45%;text-align:center;color:var(--dim)}
 
@@ -117,8 +123,8 @@ body.reduce *,body.reduce *::before{transition-duration:0s!important;animation-d
 .pcard .pav{display:block;margin-bottom:1.1rem}
 .pcard .av{transition:transform .12s var(--x),box-shadow .12s var(--x)}
 .pcard.f{color:var(--white)}
-.pcard.f .av{transform:translate(-.35rem,-.35rem);box-shadow:.65rem .65rem 0 var(--accent)}
-.pcard.press .av{transform:translate(.25rem,.25rem);box-shadow:.1rem .1rem 0 var(--accent);transition-duration:.04s}
+.pcard.f .av{transform:translate(-.35rem,-.35rem);box-shadow:.65rem .65rem 0 var(--fsh,var(--accent))}
+.pcard.press .av{transform:translate(.25rem,.25rem);box-shadow:.1rem .1rem 0 var(--fsh,var(--accent));transition-duration:.04s}
 .plock{position:absolute;right:.6rem;top:.6rem;width:2rem;height:2rem;background:#000;display:flex;align-items:center;justify-content:center}.plock .ic{width:1.3rem;height:1.3rem}
 .cornerbtn{position:absolute;left:3.4rem;bottom:2.6rem;display:flex;align-items:center;height:3.6rem;padding:.2rem 1.2rem 0 1rem;border:.15rem solid transparent;font-family:var(--d);text-transform:uppercase;font-size:1.35rem;color:#c9c9c2;transition:transform .12s var(--x),box-shadow .12s var(--x),background-color .1s}
 .cornerbtn .ic{margin-right:.9rem;margin-top:-.2rem}
@@ -134,19 +140,20 @@ body.reduce *,body.reduce *::before{transition-duration:0s!important;animation-d
 .dlgacts{display:flex;justify-content:flex-end;margin-top:1.6rem}
 .btn{display:inline-block;min-width:9.5rem;margin-left:1.2rem;padding:.85rem 1.6rem .55rem;border:.15rem solid var(--white);font-family:var(--d);text-transform:uppercase;font-size:1.4rem;letter-spacing:.04em;text-align:center;transition:transform .12s var(--x),box-shadow .12s var(--x),background-color .1s,color .1s}
 .btn.pri{background:var(--white);color:var(--ink)}
-.btn.danger{border-color:var(--red)}.btn.danger.pri{background:var(--red);color:var(--white)}
+.btn.wi{display:inline-flex;align-items:center;justify-content:center}.btn.wi .ic{width:1.3rem;height:1.3rem;margin:-.2rem .6rem 0 0}
+/* red means it deletes, resets or turns something off. The same everywhere: red words and icon, and when you land on it the whole thing fills red */
+.btn.danger{border-color:var(--red);color:#EE8A77}.btn.danger.pri{background:var(--red);color:var(--white)}
+.btn.danger.f{background:var(--red);border-color:var(--red);color:var(--white);box-shadow:.35rem .35rem 0 #5C2017}
+.btn.danger.pri.f{background:#C65D49;border-color:#C65D49}
+.dlgbox.danger{box-shadow:.8rem .8rem 0 var(--red)}.dlgbox.danger .dlgic{color:#EE8A77}
 .btn.f{background:var(--white);color:var(--ink);transform:translate(-.2rem,-.2rem);box-shadow:.35rem .35rem 0 var(--accent)}
 .btn.press{transform:translate(.15rem,.15rem);box-shadow:.05rem .05rem 0 var(--accent);transition-duration:.04s}
 .menubox{width:36rem;padding:2rem 2.2rem}.menubox h2{font-size:2.1rem;margin-bottom:1.2rem}
 .mrow{display:flex;width:100%;align-items:center;height:3.8rem;padding:.15rem 1.1rem 0;margin-bottom:.3rem;border:.15rem solid transparent;font-size:1.25rem;transition:transform .12s var(--x),box-shadow .12s var(--x),background-color .1s}
 .mrow .ic{width:1.6rem;height:1.6rem;margin:-.15rem 1rem 0 0}.mrow em{margin-left:auto;font-style:normal;color:var(--dim);font-size:1.05rem}
-.mrow.danger{color:#E58B7A}
+.mrow.danger{color:#EE8A77}
+.mrow.danger.f{background:var(--red);color:var(--white);box-shadow:.3rem .3rem 0 #5C2017}
 .mrow.f{background:var(--white);color:var(--ink);transform:translate(-.2rem,-.2rem);box-shadow:.3rem .3rem 0 var(--accent)}.mrow.f em{color:#555}
-.pwbox{padding:2.4rem 3rem 3rem}.pwbox h2{font-size:2.4rem;margin-bottom:1.8rem}.prow{display:flex}
-.pbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;width:11.5rem;height:11.5rem;margin-right:1.8rem;border:.18rem solid var(--white);font-family:var(--d);text-transform:uppercase;font-size:1.4rem;letter-spacing:.04em;transition:transform .12s var(--x),box-shadow .12s var(--x),background-color .1s,color .1s}
-.prow .pbtn:last-child{margin-right:0}
-.pbtn .ic{width:3.3rem;height:3.3rem;margin-bottom:1rem}
-.pbtn.f{background:var(--white);color:var(--ink);transform:translate(-.25rem,-.25rem);box-shadow:.45rem .45rem 0 var(--accent)}
 
 .quick{background:rgba(0,0,0,.5)}
 .qpanel{position:absolute;right:0;top:0;bottom:0;width:35rem;background:#0b0b0b;border-left:.18rem solid var(--line);padding:2.4rem 2.2rem;transform:translateX(100%);transition:transform .34s var(--x)}
@@ -187,14 +194,30 @@ body.reduce *,body.reduce *::before{transition-duration:0s!important;animation-d
 .toast{display:flex;align-items:center;max-width:52rem;padding:.95rem 1.4rem .7rem 1.2rem;background:var(--ink);border:.15rem solid var(--white);box-shadow:.35rem .35rem 0 var(--accent);font-size:1.15rem;opacity:0}
 .toast.on,.toast.off{opacity:1}.toast .ic{width:1.6rem;height:1.6rem;margin:-.2rem .9rem 0 0;flex:none}
 .toast.bad{border-color:var(--red);box-shadow:.35rem .35rem 0 var(--red)}
-#vol{position:fixed;left:50%;bottom:3.2rem;z-index:45;display:flex;align-items:center;padding:1rem 1.6rem .8rem;background:var(--ink);border:.15rem solid var(--white);box-shadow:.4rem .4rem 0 var(--accent);opacity:0;transform:translate(-50%,0);pointer-events:none}
+#vol{transition:opacity .2s;position:fixed;left:50%;bottom:3.2rem;z-index:45;display:flex;align-items:center;padding:1rem 1.6rem .8rem;background:var(--ink);border:.15rem solid var(--white);box-shadow:.4rem .4rem 0 var(--accent);opacity:0;transform:translate(-50%,0);pointer-events:none}
 #vol.on{opacity:1}
 #vol .vi .ic{width:1.9rem;height:1.9rem}.vb{display:flex;margin:0 1.2rem}.vb i{width:.55rem;height:1.5rem;margin-right:.22rem;background:#333}.vb i.on{background:var(--white)}
 #vol b{font-family:var(--d);font-weight:400;font-size:1.5rem;min-width:2.4rem;text-align:right}
 
 /* rest */
-#saver{position:fixed;left:0;top:0;right:0;bottom:0;z-index:30;opacity:0;pointer-events:none;transition:opacity 1.2s}
+#saver{position:fixed;left:0;top:0;right:0;bottom:0;z-index:30;opacity:0;pointer-events:none;background:#000;transition:opacity 1.2s}#saver.clear{background:transparent}
 #saver.on{opacity:1}
-.sclock{position:absolute;transition:left 2s var(--e),top 2s var(--e)}
+.sbox{position:absolute;left:0;top:0;right:0;bottom:0;overflow:hidden}
+.sclock{position:absolute;transition:left 2.4s var(--e),top 2.4s var(--e)}
+.sclock.small .stime{font-size:3.8rem;line-height:1}.sclock.small .sap{font-size:1.5rem;margin-left:.5rem}.sclock.small .sdate{margin-top:.3rem;font-size:1.15rem}
+.ssky{position:absolute;left:0;top:0;width:100%;height:100%;display:block;image-rendering:pixelated}
+.sph{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;opacity:0;filter:brightness(.78);transition:opacity 1.8s}.sph.on{opacity:1}
+#saver[data-kind=photos] .sclock{text-shadow:.15rem .15rem 0 #000}
 .stime{font-family:var(--d);font-size:10rem;line-height:.9;letter-spacing:.02em}.sap{font-family:var(--d);font-size:3rem;margin-left:.8rem}
 .sdate{margin-top:.8rem;font-size:1.6rem;color:#c4c4bd}
+
+/* power: a short list, shut down last and red */
+.pwbox{width:34rem;padding:2.2rem 2.4rem 2.4rem}.pwbox h2{font-size:2.3rem;margin-bottom:1.3rem}
+.prw{display:flex;align-items:center;width:100%;height:4.9rem;padding:.2rem 1.2rem 0;margin-bottom:.4rem;border:.15rem solid transparent;text-align:left;transition:transform .12s var(--x),box-shadow .12s var(--x),background-color .1s,color .1s}
+.prw .pic{display:flex;margin:-.2rem 1.2rem 0 0}.prw .pic .ic{width:2rem;height:2rem}
+.prw .ptx b{display:block;font-family:var(--d);font-weight:400;text-transform:uppercase;font-size:1.4rem;letter-spacing:.04em;line-height:1.1}.prw .ptx small{display:block;margin-top:.1rem;color:var(--dim);font-size:.95rem}
+.prw.f{background:var(--white);color:var(--ink);transform:translate(-.25rem,-.25rem);box-shadow:.4rem .4rem 0 var(--accent)}.prw.f small{color:#4a4a44}
+.prw.press{transform:translate(.15rem,.15rem);box-shadow:.05rem .05rem 0 var(--accent);transition-duration:.04s}
+.prw.danger{color:#EE8A77}.prw.danger small{color:#B8776B}
+.prw.danger.f{background:var(--red);color:var(--white);box-shadow:.4rem .4rem 0 #5C2017}.prw.danger.f small{color:#F3CFC7}
+.pdiv{height:.12rem;margin:.8rem 0 1rem;background:#4a2a24}
