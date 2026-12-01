@@ -698,3 +698,6 @@ body[data-idle] #home .page{filter:none;opacity:.72;transition:opacity 5s}
 /* drawn fallbacks: names fit inside the tile, BBC marks fill it */
 #home .tile .lg.word i{font-size:calc(2.5*var(--v));line-height:1;white-space:normal;word-break:normal}
 #home .tiles .grid .tile[data-id=iplayer] .lg.mk svg,#home .tiles .grid .tile[data-id=bbcsounds] .lg.mk svg,#home .tiles .grid .tile[data-id=news] .lg.mk svg,#home .tiles .grid .tile[data-id=weather] .lg.mk svg{max-width:86%;width:86%;max-height:86%}
+/* Wikipedia logos are drawn for a white page, so they sit on a white tile, exactly as Wikipedia shows them */
+#home .tile .face:has(.lg.off){background:#FAFAF7 !important}
+#home .tile .lg.off img{height:auto;width:auto;max-width:74%;max-height:56%;aspect-ratio:auto;border-radius:0;box-shadow:none;object-fit:contain}

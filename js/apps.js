@@ -22,46 +22,33 @@ const PMCApps = (() => {
   const DEFAULT_DOCK = ['livetv', 'youtube', 'netflix', 'iplayer', 'itvx', 'channel4', 'disney', 'prime', 'spotify', 'browser'];
 
   // the logo inside a tile: Simple Icons path, else the app's own icon (online), else its name
-  // ---- official app icons: each app's own current icon from the App Store catalogue, loaded by the TV,
-  // kept for a week. PMC's drawn logos only show while these can't be reached.
-  const STORE = {
-    iplayer: ['BBC iPlayer', /BBC|British Broadcasting/i], itvx: ['ITVX', /^ITV/i], channel4: ['Channel 4', /Channel Four|Channel 4/i],
-    my5: ['My5', /Channel 5|Channel Five|My5/i], u: ['U - TV from UKTV', /UKTV/i], netflix: ['Netflix', /Netflix/i],
-    youtube: ['YouTube', /Google/i], disney: ['Disney+', /Disney/i], prime: ['Amazon Prime Video', /AMZN|Amazon/i],
-    appletv: ['Apple TV', /Apple/i], plex: ['Plex', /Plex/i], spotify: ['Spotify', /Spotify/i], applemusic: ['Apple Music', /Apple/i],
-    paramount: ['Paramount+', /Paramount|CBS/i], nowtv: ['NOW', /Sky|NOW TV/i], dazn: ['DAZN', /DAZN/i], rakuten: ['Rakuten TV', /Rakuten/i],
-    stv: ['STV Player', /STV/i], pluto: ['Pluto TV', /Pluto/i], tubi: ['Tubi', /Tubi/i], twitch: ['Twitch', /Twitch/i],
-    ytkids: ['YouTube Kids', /Google/i], bbcsounds: ['BBC Sounds', /BBC|British Broadcasting/i], amazonmusic: ['Amazon Music', /AMZN|Amazon/i],
-    tiktok: ['TikTok', /TikTok/i], xbox: ['Xbox', /Microsoft/i], news: ['BBC News', /BBC|British Broadcasting/i], weather: ['BBC Weather', /BBC|British Broadcasting/i],
+  // ---- real logos from Wikipedia: the TV asks Wikipedia for the logo file on each app's own article
+  // (the SVG in its infobox), rendered as a sharp image. Kept for a week. Drawn logos only show while offline.
+  const WIKI = {
+    iplayer: 'BBC iPlayer', itvx: 'ITVX', channel4: 'Channel 4', my5: '5 (streaming service)', u: 'U (TV channel)',
+    netflix: 'Netflix', youtube: 'YouTube', disney: 'Disney+', prime: 'Amazon Prime Video', appletv: 'Apple TV (streaming service)',
+    plex: 'Plex Inc.', spotify: 'Spotify', applemusic: 'Apple Music', paramount: 'Paramount+', nowtv: 'Now (Sky)', dazn: 'DAZN',
+    rakuten: 'Rakuten TV', stv: 'STV Player', pluto: 'Pluto TV', tubi: 'Tubi', twitch: 'Twitch (service)', ytkids: 'YouTube Kids',
+    bbcsounds: 'BBC Sounds', amazonmusic: 'Amazon Music', tiktok: 'TikTok', xbox: 'Xbox', news: 'BBC News', weather: 'BBC Weather',
   };
-  const IKEY = id => 'pmc-tv-icon-' + id, WEEK = 7 * 864e5;
+  const IKEY = id => 'pmc-tv-logo-' + id, WEEK = 7 * 864e5;
   const iconOf = id => { try { const c = JSON.parse(localStorage.getItem(IKEY(id))); return c && c.url ? c.url : ''; } catch (e) { return ''; } };
-  function lookUp(id) {
-    return new Promise(res => {
-      const [term, seller] = STORE[id], cb = '__pmcIcon_' + id.replace(/\W/g, '') + Date.now(), sc = document.createElement('script');
-      const done = url => { delete window[cb]; sc.remove(); clearTimeout(t); res(url || ''); };
-      const t = setTimeout(() => done(''), 8000);
-      window[cb] = r => {
-        const words = term.toLowerCase().split(/[^a-z0-9+]+/).filter(w => w.length > 1);
-        const hit = (r && r.results || []).find(x => seller.test(x.sellerName || x.artistName || '') && words.every(w => (x.trackName || '').toLowerCase().includes(w)))
-          || (r && r.results || []).find(x => seller.test(x.sellerName || x.artistName || ''));
-        done(hit ? (hit.artworkUrl512 || hit.artworkUrl100 || '').replace(/\/\d+x\d+bb\./, '/512x512bb.') : '');
-      };
-      sc.onerror = () => done('');
-      sc.src = 'https://itunes.apple.com/search?entity=software&country=gb&limit=8&term=' + encodeURIComponent(term) + '&callback=' + cb;
-      document.head.appendChild(sc);
-    });
-  }
   async function refreshIcons() {
-    for (const id of Object.keys(STORE)) {
-      let c = null; try { c = JSON.parse(localStorage.getItem(IKEY(id))); } catch (e) {}
-      if (c && Date.now() - c.at < WEEK) continue;
-      const url = await lookUp(id);
-      if (url) {
-        try { localStorage.setItem(IKEY(id), JSON.stringify({ url, at: Date.now() })); } catch (e) {}
-        document.querySelectorAll(`[data-id="${id}"] .face .lg`).forEach(lg => { const a = byId(id); if (a) lg.outerHTML = logo(a); });
-      }
-    }
+    const ids = Object.keys(WIKI).filter(id => { try { const c = JSON.parse(localStorage.getItem(IKEY(id))); return !(c && Date.now() - c.at < WEEK); } catch (e) { return true; } });
+    if (!ids.length) return;
+    const titles = ids.map(id => WIKI[id]);
+    let pages = [];
+    try {
+      const u = 'https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail|name&pilicense=any&pithumbsize=640&titles=' + encodeURIComponent(titles.join('|'));
+      const r = await fetch(u); const j = await r.json();
+      const norm = {}; (j.query.normalized || []).concat(j.query.redirects || []).forEach(x => { norm[x.to] = norm[x.from] || x.from; });
+      pages = Object.values(j.query.pages || {}).map(pg => ({ title: norm[pg.title] || pg.title, src: pg.thumbnail && pg.thumbnail.source }));
+    } catch (e) { return; }
+    ids.forEach(id => {
+      const pg = pages.find(x => x.title === WIKI[id]); if (!pg || !pg.src) return;
+      try { localStorage.setItem(IKEY(id), JSON.stringify({ url: pg.src, at: Date.now() })); } catch (e) {}
+      document.querySelectorAll(`[data-id="${id}"] .face .lg`).forEach(lg => { const a = byId(id); if (a) lg.outerHTML = logo(a); });
+    });
   }
   setTimeout(refreshIcons, 4000);
 
