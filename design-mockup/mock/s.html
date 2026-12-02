@@ -1,0 +1,38 @@
+<!doctype html><html><head><style>
+@font-face{font-family:H;src:url(PMCHeader.woff2)}@font-face{font-family:T;src:url(PMCFontUpright.woff2)}
+body{margin:0;width:1920px;height:1080px;background:#0b0b0b;color:#FAFAF7;font-family:T;overflow:hidden;position:relative}
+.rail{position:absolute;left:0;top:0;bottom:0;width:106px;display:flex;flex-direction:column;align-items:center;padding-top:36px;gap:22px}
+.rail .lg{font-family:H;font-size:34px;margin-bottom:30px}.rail i{width:34px;height:34px;border:3px solid #FAFAF7;opacity:.5;display:block}
+.rail i.on{opacity:1}
+.top{position:absolute;left:142px;top:30px;font-family:H;font-size:62px}
+.clock{position:absolute;right:48px;top:30px;font-size:34px}
+.cols{position:absolute;left:142px;top:130px;bottom:60px;right:48px;display:flex;gap:0}
+.col{width:560px;padding-right:36px;border-right:3px solid #1d1d1d;margin-right:36px;transition:all .2s}
+.col.small{width:300px;opacity:.55}
+.row{height:66px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-family:H;font-size:30px;text-transform:uppercase;border:3px solid transparent;margin-bottom:6px}
+.row .v{font-family:T;font-size:22px;text-transform:none;opacity:.75}
+.row.sel{background:#1b1b1b;border-color:#1b1b1b}
+.row.f{background:#FAFAF7;color:#171717;box-shadow:8px 8px 0 #337957;transform:translate(-4px,-4px)}
+.row.f .v{opacity:1}
+.prev .row{opacity:.6}
+.help{position:absolute;right:48px;bottom:60px;width:520px;font-size:24px;line-height:1.4;opacity:.8}
+.crumb{font-size:22px;opacity:.7;margin:0 0 18px 4px}
+.tick{width:30px;height:30px;border:3px solid currentColor;display:inline-grid;place-items:center;font-size:22px}
+.sl{width:180px;height:6px;background:#333;position:relative;display:inline-block;margin-right:14px;vertical-align:middle}.sl b{position:absolute;left:0;top:0;bottom:0;width:40%;background:#337957}
+.f .sl{background:#bbb}
+.tag{position:absolute;left:30px;top:16px;font-size:20px;background:#337957;color:#fff;padding:4px 10px}
+</style></head><body>
+<div class="rail"><div class="lg">PMC</div><i></i><i></i><i></i><i></i><i></i><i class="on"></i></div>
+<div class="top">SETTINGS</div><div class="clock">00:06</div>
+<div class="cols" id="c"></div>
+<div class="help" id="h"></div>
+<script>
+const cats=['Picture','Sound','Home screen','Themes','Screensaver','Accessibility','Notifications','People','Inputs','Network','Power','System'];
+const opts={Screensaver:[['Starts after','<span class="sl"><b></b></span>10 min'],['Then the TV turns off','After 15 min'],['Style','Waves'],['Preview','']]};
+const st=location.hash.slice(1)||'1';
+const c=document.getElementById('c');
+let a='<div class="col'+(st==='2'?' small':'')+'"><div class="crumb">Settings</div>'+cats.map(x=>'<div class="row'+(x==='Screensaver'?(st==='1'?' f':' sel'):'')+'">'+x+(st==='1'?'<span class="v">›</span>':'')+'</div>').join('')+'</div>';
+let b='<div class="col '+(st==='1'?'prev':'')+'"><div class="crumb">Settings › Screensaver</div>'+opts.Screensaver.map((o,i)=>'<div class="row'+(st==='2'&&i===0?' f':'')+'">'+o[0]+'<span class="v">'+o[1]+'</span></div>').join('')+'</div>';
+c.innerHTML=a+b;
+document.getElementById('h').textContent=st==='1'?'Screensaver: what shows when the TV is left alone. Press Right or OK to change it.':'How long the TV waits before the screensaver starts. Left and Right change it. Back returns to the list.';
+</script></body></html>
