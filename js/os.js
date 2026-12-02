@@ -74,8 +74,7 @@
     if (quiet() && !(k === 'power' && curId === 'who')) return false;
     switch (k) {
       case 'home': if (curId !== 'home') { PMC.snd('back'); PMC.go('/home'); } return true;
-      case 'quick': PMC.overlays.quick(); return true;
-      case 'options': PMC.overlays.quick(); return true;
+      case 'quick': PMC.go('/settings'); return true;
       case 'power': PMC.overlays.power(); return true;
       case 'volup': case 'voldown': PMC.overlays.volume(k === 'volup' ? 1 : -1); return true;
       case 'mute': PMC.overlays.mute(); return true;

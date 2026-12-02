@@ -1,4 +1,4 @@
-/* PMC TV system overlays: volume, quick settings, power, inputs and the sleep timer. */
+/* PMC TV system overlays: volume, power, inputs and the sleep timer. */
 (() => {
   'use strict';
   const { h } = PMC;
@@ -45,34 +45,6 @@
   PMC.on('activity', () => { if (sleep.at && sleep.at - Date.now() < 61000) { sleep.set(15); sleep.warned = false; } });
 
   PMC.cycleAccent = d => { const L = ['green', 'burgundy', 'person'], i = Math.max(0, L.indexOf(PMC.dev.get('accentMode'))); PMC.dev.set('accentMode', L[(i + d + L.length) % L.length]); PMC.applyLook(); };
-
-  // ---- quick settings: a panel from the right with the things you reach for ------------------------------------------------------------------
-  O.quick = () => {
-    if (PMC.layers.top() && PMC.layers.top().name === 'quick') return;
-    const rows = [];
-    const row = o => {
-      const val = h('em'), el = h('button.qrow' + (o.cls ? '.' + o.cls : ''), h('span.qi', { html: PMC.icon(o.icon) }), h('span.ql', { text: o.label }), val, o.extra || null);
-      const paint = () => { const v = o.value(); if (typeof v === 'string') { val.textContent = v; } else { val.innerHTML = ''; val.appendChild(v); } if (o.dis) el.classList.toggle('dis', !!o.dis()); };
-      paint(); rows.push({ paint });
-      return PMC.f(el, { ok: () => { o.ok && o.ok(); rows.forEach(r => r.paint()); }, adj: o.adj ? d => { o.adj(d); rows.forEach(r => r.paint()); } : null });
-    };
-    const s = () => B().state, linked = () => s().tv;
-    const swatch = c => h('i.sw', { style: 'background:' + c });
-    const items = [
-      row({ icon: 'volume', label: 'Volume', value: () => linked() ? (s().mute ? 'Mute' : s().volume == null ? '—' : String(s().volume)) : 'Not linked', adj: d => O.volume(d), ok: () => O.mute(), dis: () => !linked() }),
-      row({ icon: 'input', label: 'Input', value: () => { const x = s().sources.find(q => String(q.id) === String(s().source)); return linked() ? (x ? (x.label || x.name) : '—') : 'Not linked'; }, ok: () => { layer.close(); O.sources(); } }),
-      row({ icon: 'moon', label: 'Sleep timer', value: () => sleep.at ? sleep.minutes() + ' min' : 'Off', adj: d => sleep.cycle(d), ok: () => sleep.cycle(1) }),
-      row({ icon: 'palette', label: 'Accent', value: () => ({ green: 'Green', burgundy: 'Burgundy', person: 'Each person' })[PMC.dev.get('accentMode')] || 'Green', adj: d => PMC.cycleAccent(d), ok: () => PMC.cycleAccent(1) }),
-      row({ icon: 'sliders', label: 'Background', value: () => PMC.dev.get('bg') === 'waves' ? 'Waves' : 'Plain', ok: () => { const v = PMC.dev.get('bg') === 'waves' ? 'plain' : 'waves'; PMC.dev.set('bg', v); PMC.stage.waves(v === 'waves', .8); }, adj: () => { const v = PMC.dev.get('bg') === 'waves' ? 'plain' : 'waves'; PMC.dev.set('bg', v); PMC.stage.waves(v === 'waves', .8); } }),
-      row({ icon: 'volume', label: 'Menu sounds', value: () => PMC.dev.get('sounds') ? 'On' : 'Off', ok: () => PMC.dev.set('sounds', !PMC.dev.get('sounds')), adj: () => PMC.dev.set('sounds', !PMC.dev.get('sounds')) }),
-      row({ icon: 'rest', label: 'Rest now', value: () => '', ok: () => { layer.close(); setTimeout(PMC.rest, 250); } }),
-      row({ icon: 'power', label: 'Power', value: () => '', ok: () => { layer.close(); setTimeout(O.power, 250); } }),
-    ];
-    const layer = PMC.overlay('quick', h('aside.qpanel', h('header', h('h2', { text: 'Quick settings' }), h('span.qt', { text: PMC.now().time })), h('div.qlist', items), h('footer', { text: 'Back to close' })));
-    const off = B().on('volume', () => rows.forEach(r => r.paint())); const off2 = B().on('status', () => rows.forEach(r => r.paint()));
-    const c = layer.close; layer.close = q => { off(); off2(); c(q); };
-    return layer;
-  };
 
   // ---- power ----------------------------------------------------------------------------------------------------------------------------------------
   O.power = () => {

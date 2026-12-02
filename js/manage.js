@@ -11,7 +11,7 @@
     const on = a => A().shown().some(x => x.id === a.id);
 
     function appTile(a) {
-      const t = PMC.f(h('button.tile' + (on(a) ? '.on' : ''), { data: { key: a.id } }, h('span.aw', A().art(a)), h('span.lbl', { text: a.name })), {
+      const t = PMC.f(h('button.tile' + (on(a) ? '.on' : ''), { data: { key: a.id } }, h('span.aw', A().art(a))), {
         ok: () => A().open(a),
         opt: async () => {
           const items = [{ label: on(a) ? 'Hide from Home' : 'Pin to Home', icon: on(a) ? 'x' : 'check' }];
@@ -31,7 +31,7 @@
     }
     function row(title, list, extra) {
       if (!list.length && !extra) return;
-      const s = h('section.sec'), r = h('div.agrid.lrow', { 'data-scroll': 'h' });
+      const s = h('section.sec'), r = h('div.agrid.lrow', { 'data-scroll': 'h', 'data-rise': '.9,.4,.15' });
       s.appendChild(h('h2', { text: title }));
       if (extra) r.appendChild(extra);
       list.forEach(a => r.appendChild(appTile(a)));
@@ -42,7 +42,7 @@
       PMC.clear(page);
       page.appendChild(h('div.phead', h('h1', { text: 'Library' }), h('p', { text: 'OK opens. Options pins to Home or hides.' })));
       const tvApps = A().TV, webs = A().web();
-      const add = PMC.f(h('button.tile.addweb', { data: { key: 'add' } }, h('span.aw', h('span.art', { style: 'background:#171717;color:#FAFAF7' }, h('span.bi', { html: PMC.icon('plus') }))), h('span.lbl', { text: 'Add a website' })), { ok: addSite });
+      const add = PMC.f(h('button.tile.addweb', { data: { key: 'add' } }, h('span.aw', h('span.art', { style: 'background:#171717;color:#FAFAF7' }, h('span.bi', { html: PMC.icon('plus') })))), { ok: addSite });
       row('Streaming and TV', tvApps.filter(a => !/music|spotify|tiktok/i.test(a.id)));
       row('Music and video', tvApps.filter(a => /music|spotify|tiktok/i.test(a.id)));
       row('Built in', A().BUILTIN);
@@ -93,7 +93,7 @@
       const hits = ql ? all.filter(a => a.name.toLowerCase().indexOf(ql) >= 0) : A().shown().filter(a => (PMC.me.get('recent', []) || []).indexOf(a.id) >= 0).slice(0, 5);
       const sec = h('section.sec.res'); sec.appendChild(h('h2', { text: ql ? 'Apps and games' : 'Recent' }));
       const g = h('div.agrid');
-      hits.forEach(a => g.appendChild(PMC.f(h('button.tile', { data: { key: a.id } }, A().art(a), h('span.lbl', { text: a.name })), { ok: () => A().open(a) })));
+      hits.forEach(a => g.appendChild(PMC.f(h('button.tile', { data: { key: a.id } }, h('span.aw', A().art(a))), { ok: () => A().open(a) })));
       if (!hits.length) g.appendChild(h('p.empty', { text: ql ? 'No apps or games match.' : 'Nothing opened yet.' }));
       sec.appendChild(g); page.appendChild(sec);
       if (ql) {

@@ -17,7 +17,7 @@ def run(p, prefs, tag, routes):
         check(tag + r + ' no errors', not pg.errs, str(pg.errs)); pg.errs.clear()
     # overlays
     open_at(pg, '/apps/live')
-    for ov in ['quick', 'power']:
+    for ov in ['power']:
         pg.evaluate("(k) => PMC.press(k)", ov); pg.wait_for_timeout(500)
         f = '/tmp/ov_%s_%s.png' % (tag, ov); pg.screenshot(path=f); ims.append(Image.open(f).resize((960, 540)))
         w = where(pg); check(tag + ov + ' overlay has focus', w is not None)

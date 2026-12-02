@@ -37,6 +37,16 @@
     return 'input';
   }
 
+  // the tile you are on rises, the ones beside it rise a little less. Only a straight lift, so the slanted pattern never changes shape.
+  if (!PMC._lift) {
+    PMC._lift = true;
+    PMC.on('focus', el => {
+      document.querySelectorAll('[data-rise]').forEach(row => {
+        const kids = Array.prototype.filter.call(row.children, k => k.classList.contains('dt') || k.classList.contains('tile')), i = kids.indexOf(el), r = row.dataset.rise.split(',');
+        kids.forEach((k, j) => { const d = i < 0 ? 9 : Math.abs(j - i); k.style.setProperty('--rise', (d < r.length ? r[d] : '0') + 'rem'); });
+      });
+    });
+  }
   // tile for an app, a game or a source
   function tile(a, o) {
     const t = PMC.f(h('button.tile' + (o && o.cls ? '.' + o.cls : ''), { data: { key: a.id } }, A.art(a), h('span.lbl', { text: a.name })), { ok: () => o.open(a), opt: o.opt ? () => o.opt(a, t) : null });
@@ -44,25 +54,19 @@
   }
 
   // the colour a tile takes on the strip (the strip is the screen: tiles are tall coloured slants). Light tiles for the brands whose logo is white or dark.
-  const STRIP = {
-    primevideo: { bg: '#FFFFFF', fg: '#171717', plate: '#00A8E1', logo: 'none' }, iplayer: { bg: '#FFFFFF', fg: '#171717', plate: '#F54997', logo: 'invert(1) hue-rotate(180deg)' },
-    itvx: { bg: '#C6E52C', fg: '#171717', plate: '#C6E52C', logo: 'brightness(0)' }, netflix: { bg: '#000000', plate: '#E50914' }, youtube: { bg: '#FF0000', plate: '#FF3B30' },
-    disney: { bg: '#113CCF', plate: '#4A78F0' }, spotify: { bg: '#1DB954', fg: '#07160C', plate: '#1DB954' },
-  };
   const SRC_COL = { gamepad: ['#2F3A8F', '#5A68D6'], stick: ['#C2571A', '#F08A45'], settop: ['#6B3FA0', '#9B6FD6'], disc: ['#7E6A33', '#C8AC5C'], laptop: ['#1F6F7D', '#46A9BA'], input: ['#3A3A3A', '#8A8A8A'] };
 
   // one tile on the strip. u = how many units wide (the TV is two)
   function tileCard(o) {
       const u = o.u || 1;
-      const fc = h('span.fc', h('span.pl', o.u > 1 ? h('i.dots') : null, h('span.in', h('span.la', o.art), h('span.ln', h('b', { text: o.name }), o.sub ? h('small', { text: o.sub }) : null))));
+      const fc = h('span.fc', h('span.pl', o.u > 1 ? h('i.dots') : null, h('span.in', h('span.la', o.art), o.app ? null : h('span.ln', h('b', { text: o.name }), o.sub ? h('small', { text: o.sub }) : null))));
       const b = PMC.f(h('button.dt' + (o.on ? '.live' : ''), { data: { key: o.key }, style: '--bg:' + o.bg + ';--fg:' + (o.fg || '#FBF6EC') + ';--plate:' + (o.plate || 'var(--accent-hi)') + ';--u:' + u }, fc),
         { ok: o.ok, opt: o.opt ? () => o.opt(b) : null });
       return b;
     }
     const icon = n => h('span.si', { html: PMC.icon(n) });
     function appArt(a) {
-      const st = STRIP[a.id] || {};
-      if (a.file) return h('img.lg', { src: '/logos/apps/' + a.file, alt: '', draggable: 'false', style: st.logo ? 'filter:' + st.logo : '' });
+      if (a.file) return h('img.lg.' + (a.fit || 'w'), { src: '/logos/apps/' + a.file, alt: a.name, draggable: 'false' });
       if (a.svg) return h('span.si.gsvg', { html: a.svg });
       return icon(a.icon || 'apps');
     }
@@ -79,7 +83,7 @@
         });
       }
       const hasTv = st.tv && st.sources.some(x => srcIcon(x) === 'tv');
-      A.shown().filter(a => !(hasTv && a.id === 'livetv')).forEach(a => { const sc = STRIP[a.id] || {}; out.push({ key: a.id, name: a.name, art: appArt(a), bg: sc.bg || (/#[0-9a-fA-F]{6}/.exec(a.bg || '') || ['#1A1A1A'])[0], fg: sc.fg || a.fg, plate: sc.plate || A.tintOf(a), app: a,
+      A.shown().filter(a => !(hasTv && a.id === 'livetv')).forEach(a => { out.push({ key: a.id, name: a.name, art: appArt(a), bg: a.bg || '#1A1A1A', fg: a.fg, app: a,
         ok: hk.app(a), opt: hk.opt ? hk.opt(a) : null }); });
       if (PMC.dev.get('secGames') && PMC.games) out.push({ key: 'games', name: 'Games', art: icon('dice'), bg: '#B09A57', fg: '#1A1608', plate: '#E3CD83', ok: () => PMC.go('/games') });
       return out;
@@ -109,7 +113,7 @@
   PMC.scene('home', (params, el) => {
     const B = PMC.bridge;
     const rail = PMC.rail('home'), strip = rail._strip;
-    const row = h('div.wrow', { 'data-scroll': 'h' });
+    const row = h('div.wrow', { 'data-scroll': 'h', 'data-rise': '1.5,.7,.25' });
     const hero = PMC.f(h('button.whero', { data: { key: 'guide' } }), { ok: () => PMC.go('/apps/live'), quiet: true });
     el.appendChild(h('div.home.wo', h('div.hbg'), rail, hero, h('div.wstrip', row)));
     let moving = null, offs = [];
@@ -186,11 +190,8 @@
         }
         if (k === 'left' && cur && row.contains(cur)) { if (!F.move('left', row)) { const r = PMC.$('.ri.cur', rail) || PMC.$('.ri', rail); F.set(r); } return true; }
         if (k === 'right' && cur && rail.contains(cur)) { F.set(PMC.$('[data-key="' + (PMC.homeFocus || '') + '"]', row) || PMC.$('.dt', row)); return true; }
-        if (k === 'up' && cur && row.contains(cur)) { F.set(hero.dataset.on ? hero : strip.btn); return true; }
-        if (cur === hero) { if (k === 'up') { F.set(strip.btn); return true; } if (k === 'down') { F.set(PMC.$('[data-key="' + (PMC.homeFocus || '') + '"]', row) || PMC.$('.dt', row)); return true; } if (k === 'left') { F.set(PMC.$('.ri.cur', rail) || PMC.$('.ri', rail)); return true; } return k === 'right'; }
-        if (k === 'down' && cur === strip.btn) { if (hero.dataset.on) { F.set(hero); return true; } F.set(PMC.$('[data-key="' + (PMC.homeFocus || '') + '"]', row) || PMC.$('.dt', row)); return true; }
-        if (k === 'right' && cur === strip.btn) { F.set(hero.dataset.on ? hero : PMC.$('.dt', row)); return true; }
-        if (k === 'left' && cur === strip.btn) return true;
+        if (k === 'up' && cur && row.contains(cur)) { if (hero.dataset.on) F.set(hero); return true; }
+        if (cur === hero) { if (k === 'up') return true; if (k === 'down') { F.set(PMC.$('[data-key="' + (PMC.homeFocus || '') + '"]', row) || PMC.$('.dt', row)); return true; } if (k === 'left') { F.set(PMC.$('.ri.cur', rail) || PMC.$('.ri', rail)); return true; } return k === 'right'; }
         return false;
       },
       back() { if (moving) { stopMove(); return true; } return true; },     // Home is the bottom of the stack
@@ -199,17 +200,16 @@
     return inst;
   });
 
-  // the top-right strip: how the link stands, the volume and the time. Press it for quick settings.
+  // the top-right strip: how the link stands, the volume and the time. 
   function statusStrip() {
     const vol = h('span.vl'), time = h('span.tm');
-    const btn = PMC.f(h('button.strip', vol, time), { ok: () => PMC.overlays.quick() });
-    const el = h('div.stripw', btn);
+    const el = h('div.stripw', h('div.strip', vol, time));
     const paint = () => {
       const s = PMC.bridge.state, n = PMC.now();
       vol.innerHTML = s.tv && s.volume != null ? PMC.icon(s.mute ? 'mute' : 'volume') + '<b>' + (s.mute ? '' : s.volume) + '</b>' : '';
       time.textContent = n.time + (n.ap ? ' ' + n.ap : '');
     };
     paint(); const t = setInterval(paint, 15000); const o = PMC.bridge.on('volume', paint);
-    return { el, btn, paint, stop() { clearInterval(t); o(); } };
+    return { el, paint, stop() { clearInterval(t); o(); } };
   }
 })();

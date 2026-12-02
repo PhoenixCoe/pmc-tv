@@ -366,7 +366,7 @@
     el.appendChild(h('div.home', rail, h('div.hbody', page)));
     page.appendChild(h('div.phead', h('h1', { text: 'Games' }), h('p', { text: 'Each one remembers your best score.' })));
     const g = h('div.agrid.gg');
-    LIST_DEFS.forEach(d => { const a = LIST.find(x => x.id === d.id); const hi = Math.max.apply(null, d.modes.map(m => best(d.id, m.id))); g.appendChild(PMC.f(h('button.tile', { data: { key: d.id } }, PMC.apps.art(a), h('span.lbl', { text: d.name + (hi ? '  ·  ' + hi : '') })), { ok: () => PMC.go('/games/' + d.id) })); });
+    LIST_DEFS.forEach(d => { const a = LIST.find(x => x.id === d.id); const hi = Math.max.apply(null, d.modes.map(m => best(d.id, m.id))); g.appendChild(PMC.f(h('button.tile', { data: { key: d.id } }, h('span.aw', PMC.apps.art(a)), h('span.lbl', { text: d.name + (hi ? '  ·  ' + hi : '') })), { ok: () => PMC.go('/games/' + d.id) })); });
     page.appendChild(g);
     return PMC.railScene(el, rail, page, { first: () => PMC.$('.tile', page) });
   });

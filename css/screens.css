@@ -117,20 +117,20 @@
 
 /* apps */
 .app{position:absolute;left:0;top:0;right:0;bottom:0}
-.ahead{position:absolute;left:13.6rem;right:3.4rem;top:1.8rem;height:4rem;display:flex;align-items:center;z-index:3}
+.ahead{position:absolute;left:14.4rem;right:3.4rem;top:1.8rem;height:4rem;display:flex;align-items:center;z-index:3}
 .ahead h1{font-size:2.8rem;margin-right:auto;padding-top:.2rem}.ahic{display:flex;margin-right:1rem}.ahic .ic{width:2.4rem;height:2.4rem}
 .ahtime{font-family:var(--d);font-size:1.7rem;margin-left:1.6rem}
 .ahead .abtn{margin-right:1.4rem}
 .hud{margin-right:2rem;font-size:1.15rem;color:#c4c4bd}.hud b{font-family:var(--d);font-weight:400;font-size:1.6rem;color:var(--white)}
-.abar{position:absolute;left:13.6rem;right:3.4rem;top:7rem;display:flex;z-index:2}
+.abar{position:absolute;left:14.4rem;right:3.4rem;top:7rem;display:flex;z-index:2}
 .abtn{display:flex;align-items:center;height:3.8rem;padding:.2rem 1.2rem 0;margin:0 .8rem .6rem 0;border:.15rem solid #555;font-size:1.1rem;transition:transform .12s var(--x),box-shadow .12s var(--x),background-color .1s,color .1s}
 .abtn .ic{width:1.6rem;height:1.6rem;margin:-.2rem .7rem 0 0}.abtn b{font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.abtn>span:only-child .ic{margin-right:0}
 .abtn.grow{flex:1;min-width:0}.abtn.on{border-color:var(--accent);box-shadow:inset 0 -.3rem 0 var(--accent)}
 .abtn.f{background:var(--white);color:var(--ink);border-color:var(--white);transform:translate(-.2rem,-.2rem);box-shadow:.35rem .35rem 0 var(--accent)}
-.abody{position:absolute;left:13.6rem;right:3.4rem;top:7rem;bottom:0;overflow:hidden;padding:.6rem .9rem 8rem .6rem}
+.abody{position:absolute;left:14.4rem;right:3.4rem;top:7rem;bottom:0;overflow:hidden;padding:.6rem .9rem 8rem .6rem}
 .brw .abody{top:12rem}
 .wx{scroll-behavior:smooth}
-.chips{position:absolute;left:13.6rem;right:3.4rem;top:7rem;display:flex;z-index:2;overflow:hidden}
+.chips{position:absolute;left:14.4rem;right:3.4rem;top:7rem;display:flex;z-index:2;overflow:hidden}
 .chip{display:inline-block;flex:none;padding:.75rem 1.5rem .55rem;margin:.3rem .8rem .6rem .3rem;border:.15rem solid #555;font-family:var(--d);text-transform:uppercase;font-size:1.3rem;letter-spacing:.04em;transition:transform .12s var(--x),box-shadow .12s var(--x),background-color .1s,color .1s}
 .chip.on{border-color:var(--accent);box-shadow:inset 0 -.3rem 0 var(--accent)}
 .chip.f{background:var(--white);color:var(--ink);border-color:var(--white);transform:translate(-.2rem,-.2rem);box-shadow:.3rem .3rem 0 var(--accent)}
@@ -163,7 +163,7 @@
 @keyframes kb{from{transform:scale(1)}to{transform:scale(1.08)}}
 .vcap{position:absolute;right:2.4rem;bottom:2rem;padding:.6rem 1.1rem .4rem;background:var(--ink);border:.15rem solid var(--white);font-size:1rem}
 .vhint{position:absolute;left:2.4rem;bottom:2rem;padding:.6rem 1.1rem .4rem;background:var(--ink);border:.15rem solid var(--white);font-size:1rem;opacity:.9}
-.rnow{position:absolute;left:13.6rem;right:3.4rem;bottom:2rem;display:none;align-items:center;padding:.9rem 1.4rem .7rem;background:var(--ink);border:.18rem solid var(--white);box-shadow:.5rem .5rem 0 var(--accent)}.rnow.on{display:flex}
+.rnow{position:absolute;left:14.4rem;right:3.4rem;bottom:2rem;display:none;align-items:center;padding:.9rem 1.4rem .7rem;background:var(--ink);border:.18rem solid var(--white);box-shadow:.5rem .5rem 0 var(--accent)}.rnow.on{display:flex}
 
 /* clock */
 .bt{font-family:var(--d);font-size:18rem;line-height:.9;color:#d4d4cd}.bd{font-size:2rem;color:var(--dim);margin-top:.8rem}
@@ -183,7 +183,7 @@
 
 
 /* Live TV: a guide. Channels down the left, the one you are on fills the panel */
-.live .lvl{position:absolute;left:13.6rem;top:7rem;bottom:0;width:29rem;overflow:hidden;padding:.5rem 1rem 8rem .5rem}
+.live .lvl{position:absolute;left:14.4rem;top:7rem;bottom:0;width:29rem;overflow:hidden;padding:.5rem 1rem 8rem .5rem}
 .gr{display:flex;width:100%;align-items:center;height:4.1rem;margin-bottom:.45rem;background:#101010;border:.15rem solid #2a2a2a;transition:transform .12s var(--x),box-shadow .12s var(--x),background-color .1s,color .1s}
 .gn{flex:none;width:4.1rem;align-self:stretch;margin:-.15rem 0 -.15rem -.15rem;display:flex;align-items:center;justify-content:center;background:#1c1c1c;font-family:var(--d);font-size:1.9rem;padding-top:.25rem}.gn .ic{width:1.4rem;height:1.4rem}
 .gs{flex:1;min-width:0;padding:.25rem 1rem 0 1.1rem;font-size:1.2rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -210,7 +210,7 @@
 .pc.f{z-index:2;transform:translate(-.25rem,-.25rem);box-shadow:.4rem .4rem 0 var(--accent)}.pc.f .pcn{opacity:1}
 
 /* Radio: a tuner. Kinds of music in a column, stations as rows, a meter while it plays */
-.radio .rg{position:absolute;left:13.6rem;top:7rem;width:17rem}
+.radio .rg{position:absolute;left:14.4rem;top:7rem;width:17rem}
 .gl{display:flex;width:100%;align-items:center;height:3.3rem;padding:.2rem 1rem 0 1.1rem;margin-bottom:.3rem;color:#a5a59e;font-family:var(--d);text-transform:uppercase;font-size:1.4rem;letter-spacing:.04em;transition:transform .12s var(--x),box-shadow .12s var(--x),background-color .1s,color .1s}
 .gl i{display:block;flex:none;width:.7rem;height:.7rem;margin:-.2rem 1rem 0 0;background:#3a3a3a}.gl.on{color:var(--white)}.gl.on i{background:var(--accent)}
 .gl.f{background:var(--white);color:var(--ink);transform:translate(-.2rem,-.2rem);box-shadow:.35rem .35rem 0 var(--accent)}
@@ -248,7 +248,7 @@
 
 
 /* Home */
-.hlogo{position:absolute;left:13.6rem;top:2.4rem;display:flex;align-items:center;z-index:3;pointer-events:none}.hlogo img{display:block;height:2.1rem}.hlogo b{font-family:var(--d);font-weight:400;font-size:2.3rem;letter-spacing:.05em;margin:.25rem 0 0 .9rem}
+.hlogo{position:absolute;left:14.4rem;top:2.4rem;display:flex;align-items:center;z-index:3;pointer-events:none}.hlogo img{display:block;height:2.1rem}.hlogo b{font-family:var(--d);font-weight:400;font-size:2.3rem;letter-spacing:.05em;margin:.25rem 0 0 .9rem}
 .nowt .art .bl{font-size:3rem;background:linear-gradient(160deg,#1f1f1f,#0b0b0b)}
 .nbar{display:block;left:0;right:0;bottom:0;height:.35rem;background:rgba(0,0,0,.65)}.nbar i{display:block;height:100%;background:var(--accent)}
 
@@ -300,7 +300,7 @@
 
 /* ---- Picture and Sound, from the TV's own list ---- */
 .tvset{position:absolute;top:0;right:0;bottom:0;left:0}
-.tvset .tback{position:absolute;left:14rem;top:3.4rem;display:flex;align-items:center;gap:.8rem;padding:.7rem 1.3rem .5rem;border:.15rem solid #2a2a2a;background:#101010;font-family:var(--d);text-transform:uppercase;font-size:1.1rem;letter-spacing:.05em;transition:transform .12s var(--x),box-shadow .12s var(--x),background-color .1s,color .1s}
+.tvset .tback{position:absolute;left:14.4rem;top:3.4rem;display:flex;align-items:center;gap:.8rem;padding:.7rem 1.3rem .5rem;border:.15rem solid #2a2a2a;background:#101010;font-family:var(--d);text-transform:uppercase;font-size:1.1rem;letter-spacing:.05em;transition:transform .12s var(--x),box-shadow .12s var(--x),background-color .1s,color .1s}
 .tvset .tbi{width:1.3rem;height:1.3rem;display:block}.tvset .tbi svg{width:100%;height:100%}
 .tvset .tback.f{background:var(--white);color:var(--ink);transform:translate(-.2rem,-.2rem);box-shadow:.35rem .35rem 0 var(--accent)}
 .tvh{position:absolute;left:14rem;top:7.6rem;font-size:3.6rem}
@@ -346,7 +346,7 @@
 /* ---- Home, webOS-style: a green picture, a slanted rail panel, a slanted banner, one strip of slanted tiles. One slant everywhere (rise 6 : run 1). ---- */
 .home.wo{--s:3.23rem;overflow:hidden}
 .hbg{display:none;position:absolute;top:0;right:0;bottom:0;left:0;background:var(--accent);mix-blend-mode:screen;opacity:.9;pointer-events:none}.hbg.dim{opacity:.62}body.plate .hbg{display:block}
-.whero{display:block;text-align:left;color:var(--white);background:none;border:0;padding:0;position:absolute;left:17rem;bottom:23.6rem;width:58rem;z-index:3}
+.whero{display:block;text-align:left;color:var(--white);background:none;border:0;padding:0;position:absolute;left:14.4rem;bottom:23.6rem;width:58rem;z-index:3}
 .whero .hk{font-family:var(--d);text-transform:uppercase;font-size:1.5rem;letter-spacing:.05em;opacity:.92}
 .whero .ht{font-family:var(--d);text-transform:uppercase;font-size:4.2rem;line-height:1;margin-top:.8rem;letter-spacing:.01em}
 .whero .hp{height:.5rem;background:rgba(0,0,0,.4);margin-top:1.6rem}.whero .hp i{display:block;height:100%;background:var(--white)}
@@ -423,12 +423,12 @@ body.plate .srow::before,body.plate .trow::before,body.plate .tgr::before,body.p
 .lvnx{border:0;clip-path:polygon(.8rem 0,100% 0,calc(100% - .8rem) 100%,0 100%);padding-left:2rem}
 
 /* Live TV guide */
-.live .lvhero{position:absolute;left:13.6rem;right:3.4rem;top:7rem;height:13rem;display:flex;align-items:flex-start;overflow:hidden}
+.live .lvhero{position:absolute;left:14.4rem;right:3.4rem;top:7rem;height:13rem;display:flex;align-items:flex-start;overflow:hidden}
 .live .lvon{flex:1;min-width:0}
 .live .lvon h2{font-size:3.6rem;line-height:.95;margin-bottom:.6rem;max-height:7rem}
 .live .lvimg{margin:0 0 0 2rem;height:11.5rem;width:20.4rem;clip-path:polygon(1.9rem 0,100% 0,calc(100% - 1.9rem) 100%,0 100%);object-fit:cover}
 .live .lvbar{max-width:44rem}.live .lvt{max-width:44rem}
-.lvgrid{position:absolute;left:13.6rem;right:3.4rem;top:21rem;bottom:0;overflow:hidden;padding:.4rem 0 8rem}
+.lvgrid{position:absolute;left:14.4rem;right:3.4rem;top:21rem;bottom:0;overflow:hidden;padding:.4rem 0 8rem}
 .lvrule,.lvrow{display:flex;align-items:stretch;margin-bottom:.4rem}
 .lvrn,.lvch{flex:none;width:13rem}
 .lvrt,.lvtrack{position:relative;flex:1;min-width:0}
@@ -447,7 +447,7 @@ body.plate .srow::before,body.plate .trow::before,body.plate .tgr::before,body.p
 
 /* Weather: a reading on a colour plate, hours and days as slanted tiles */
 .wx{--ph:19rem}
-.wxplate{position:absolute;left:13.6rem;top:6.8rem;width:52rem;height:var(--ph);background:var(--pb,#6E7C8C);color:var(--pf,#FAFAF7);overflow:hidden;clip-path:polygon(3rem 0,100% 0,calc(100% - 3rem) 100%,0 100%);transition:background-color .35s var(--x),color .35s var(--x)}
+.wxplate{position:absolute;left:14.4rem;top:6.8rem;width:52rem;height:var(--ph);background:var(--pb,#6E7C8C);color:var(--pf,#FAFAF7);overflow:hidden;clip-path:polygon(3rem 0,100% 0,calc(100% - 3rem) 100%,0 100%);transition:background-color .35s var(--x),color .35s var(--x)}
 .wxplate .dots{position:absolute;top:0;right:0;bottom:0;left:0;opacity:.3;background-image:radial-gradient(circle,rgba(0,0,0,.55) 22%,transparent 24%);background-size:1.5rem 1.5rem}
 .wxin{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;padding:0 5rem 0 6rem}
 .wxic{flex:none;width:11rem;height:11rem;margin-right:3.4rem}.wxic .ic{width:100%;height:100%}
@@ -457,9 +457,9 @@ body.plate .srow::before,body.plate .trow::before,body.plate .tgr::before,body.p
 .wxinfo{position:absolute;left:69rem;right:3.4rem;top:7.6rem;display:grid;grid-template-columns:repeat(2,1fr);gap:2rem 2.4rem}
 .wxi{display:grid;grid-template-columns:2.4rem 1fr;column-gap:1rem;align-items:center}.wxi .i .ic{width:2.4rem;height:2.4rem;color:var(--accent-hi)}
 .wxi small{font-size:1rem;color:var(--dim);letter-spacing:.06em;text-transform:uppercase}.wxi b{grid-column:2;font-weight:400;font-size:1.9rem;line-height:1.1}
-.wxl{position:absolute;left:13.6rem;margin:0;font-size:1.3rem;letter-spacing:.08em;color:#c4c4bd;text-transform:uppercase}
+.wxl{position:absolute;left:14.4rem;margin:0;font-size:1.3rem;letter-spacing:.08em;color:#c4c4bd;text-transform:uppercase}
 .wxl.l1{top:27rem}.wxl.l2{top:41.2rem}
-.wxtr{position:absolute;left:12.4rem;right:0;display:flex;overflow:hidden;padding:0 0 1rem 1.2rem;height:11rem;align-items:flex-start}
+.wxtr{position:absolute;left:13.2rem;right:0;display:flex;overflow:hidden;padding:0 0 1rem 1.2rem;height:11rem;align-items:flex-start}
 .wxtr.hrs{top:29.2rem}.wxtr.dys{top:43.4rem}
 .wxt{--s:1.67rem;--w:calc(9.6rem + var(--s));position:relative;flex:none;width:var(--w);height:10rem;margin-left:calc(-1 * var(--s) + .3rem);padding:0;border:0;background:none;color:var(--fg);transition:transform .12s var(--x),filter .12s var(--x)}
 .wxt:first-child{margin-left:0}
@@ -472,7 +472,21 @@ body.plate .srow::before,body.plate .trow::before,body.plate .tgr::before,body.p
 .wxt.f .fc{background:var(--white)}
 .wxt.f .pl{clip-path:polygon(calc(var(--s) + .35rem) .35rem,calc(100% - .4rem) .35rem,calc(100% - var(--s) - .4rem) 100%,.4rem 100%)}
 .wxt.press{transform:translate(.1rem,.1rem);filter:drop-shadow(.1rem .1rem 0 var(--accent-hi));transition-duration:.04s}
-.wxmsg{position:absolute;left:13.6rem;top:9rem;max-width:56rem}.wxmsg h2{font-size:4rem;margin:0 0 .8rem}.wxmsg p{color:#cfcfc8;font-size:1.4rem;margin:0 0 1.6rem}.wxmsg .pacts{display:flex}
+.wxmsg{position:absolute;left:14.4rem;top:9rem;max-width:56rem}.wxmsg h2{font-size:4rem;margin:0 0 .8rem}.wxmsg p{color:#cfcfc8;font-size:1.4rem;margin:0 0 1.6rem}.wxmsg .pacts{display:flex}
 .lib .agrid .tile.f{filter:none}
 .lib .aw{display:block}
 .lib .agrid .tile.f .aw{filter:drop-shadow(.3rem 0 0 var(--white)) drop-shadow(-.3rem 0 0 var(--white)) drop-shadow(0 .3rem 0 var(--white)) drop-shadow(0 -.3rem 0 var(--white)) drop-shadow(.7rem .75rem 0 var(--accent-hi))}
+
+/* one gradient for every highlight on apps and channels, the same as the sidebar */
+:root{--grad:linear-gradient(160deg,var(--accent-hi) 0%,var(--accent) 55%,var(--accent-panel) 100%)}
+.wrow .dt{transform:translateY(calc(var(--rise,0rem) * -1))}
+.wrow .dt.f{transform:translateY(calc(var(--rise,.25rem) * -1));filter:drop-shadow(0 .6rem .8rem rgba(0,0,0,.6))}
+.wrow .dt.f .fc{background:var(--grad)}
+.wrow .dt.press{transform:translateY(calc(var(--rise,0rem) * -1 + .15rem));filter:none}
+.agrid .tile.f{filter:none}
+.agrid .tile .aw{display:block}
+.agrid .tile.f .aw{margin:-.4rem;padding:.4rem;background:var(--grad);clip-path:polygon(9% 0,100% 0,91% 100%,0 100%);filter:drop-shadow(0 .5rem .6rem rgba(0,0,0,.5))}
+.lib .agrid .tile.f .aw{filter:none}
+.lib .lrow .tile{transform:translateY(calc(var(--rise,0rem) * -1))}
+.lvb.f{background:var(--grad);color:#fff}.lvb.f small{color:rgba(255,255,255,.85)}
+.wxt.f .fc{background:var(--grad)}.wxt.f{filter:drop-shadow(0 .6rem .8rem rgba(0,0,0,.6))}
