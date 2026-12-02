@@ -4,6 +4,22 @@
   const { h } = PMC;
   const A = PMC.apps;
 
+  // the sidebar's halftone: dots that start big at the top left and shrink away down the panel. Drawn once, used as a mask so the accent colour fills it.
+  let HT = null;
+  function halftone() {
+    if (HT !== null) return HT;
+    try {
+      const W = 224, H = 1080, P = 16, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const g = c.getContext('2d'); g.fillStyle = '#000';
+      for (let j = 0, y = P / 2; y < H + P; j++, y += P * .866) for (let x = (j % 2 ? P / 2 : 0); x < W + P; x += P) {
+        const t = Math.max(0, 1 - (y / H * .95 + x / W * .3)), r = P * .56 * Math.pow(t, .85);
+        if (r < .5) continue; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill();
+      }
+      HT = 'url(' + c.toDataURL('image/png') + ')';
+    } catch (e) { HT = ''; }
+    return HT;
+  }
+
   // ---- the rail: icons only; it opens to show names while you are on it ------------------------------------------------------
   // the slanted panel on the left of every screen: the time and volume, who you are, and where to go. Icons only: they say it on their own.
   PMC.rail = active => {
@@ -18,7 +34,8 @@
     ];
     const pw = mk('power', 'power', 'Power', () => PMC.overlays.power());
     const strip = statusStrip();
-    const wl = h('div.wl', h('i.dots'), strip.el, h('nav.rail', h('div.rtop', prof), h('div.rmid', items), h('div.rbot', pw)));
+    const ht = h('i.dots'); if (halftone()) { ht.style.webkitMaskImage = halftone(); ht.style.maskImage = halftone(); } else ht.style.display = 'none';
+    const wl = h('div.wl', ht, strip.el, h('nav.rail', h('div.rtop', prof), h('div.rmid', items), h('div.rbot', pw)));
     wl._strip = strip;
     const offB = PMC.bridge.on('status', strip.paint);
     wl._off = () => { strip.stop(); offB(); };
