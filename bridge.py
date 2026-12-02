@@ -626,6 +626,66 @@ def vidaa_login(conf, refresh=False):
             'username': tok.get('mqtt_username') or DEFAULTS['username'], 'password': tok['access_token']}
 
 
+
+# ---- the TV's own picture and sound lists --------------------------------------------------------------------------------
+# VIDAA TVs answer {"action":"get_menu_info"} on .../actions/picturesetting and .../actions/soundsetting with the list of settings they have,
+# and take {"action":"notify_value_changed","menu_id":N,"menu_value":"..."} to change one. Nothing is invented here: what the TV sends is what PMC TV shows.
+MENU_KINDS = {'picture': 'picturesetting', 'sound': 'soundsetting'}
+
+
+def menu_items_in(data):
+    """Every settings entry in a reply, wherever the TV nests it: any object with a menu_id."""
+    found, seen = [], set()
+
+    def walk(x):
+        if isinstance(x, list):
+            for i in x:
+                walk(i)
+        elif isinstance(x, dict):
+            if 'menu_id' in x and str(x['menu_id']) not in seen:
+                seen.add(str(x['menu_id']))
+                found.append(x)
+            for v in x.values():
+                if isinstance(v, (list, dict)):
+                    walk(v)
+    walk(data)
+    return found
+
+
+def _num(v):
+    try:
+        f = float(v)
+        return int(f) if f == int(f) else f
+    except (TypeError, ValueError):
+        return None
+
+
+def tidy_menu_item(i):
+    """One setting as PMC TV shows it: a slider, a choice or an on/off switch, depending on what the TV says it can take."""
+    g = lambda *ks: next((i[k] for k in ks if i.get(k) not in (None, '')), None)
+    name = str(g('name', 'menu_name', 'title', 'menu_title') or ('Setting %s' % i.get('menu_id')))
+    value = g('value', 'menu_value', 'current', 'current_value')
+    raw = g('options', 'menu_options', 'values', 'menu_values', 'value_list', 'list') or []
+    opts = []
+    if isinstance(raw, list):
+        for o in raw:
+            if isinstance(o, dict):
+                v = o.get('value', o.get('menu_value', o.get('id', o.get('name'))))
+                opts.append({'v': str(v), 'n': str(o.get('name', o.get('title', v)))})
+            else:
+                opts.append({'v': str(o), 'n': str(o)})
+    lo, hi, step = _num(g('min', 'menu_min', 'minimum')), _num(g('max', 'menu_max', 'maximum')), _num(g('step', 'menu_step', 'interval'))
+    out = {'id': i['menu_id'], 'name': name, 'value': None if value is None else str(value), 'kind': 'info', 'options': opts}
+    if opts:
+        names = [o['n'].strip().lower() for o in opts]
+        out['kind'] = 'switch' if len(opts) == 2 and set(names) <= {'on', 'off', 'yes', 'no', 'enable', 'disable', 'enabled', 'disabled', '1', '0'} else 'choice'
+    elif lo is not None and hi is not None and hi > lo:
+        out.update(kind='range', min=lo, max=hi, step=step or 1)
+    elif value is not None:
+        out['kind'] = 'info'
+    return out
+
+
 class TV:
     """The TV's MQTT service. Topic paths follow the ones the VIDAA phone app uses."""
 
@@ -642,6 +702,7 @@ class TV:
         self.sources, self.apps = [], []
         self.volume, self.mute, self.source = None, False, None
         self.power = 'on'
+        self.menus = {'picture': None, 'sound': None}     # what the TV said it has; None until it answers
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter('ignore')
@@ -724,6 +785,16 @@ class TV:
         log('open app', app.get('name'))
         return self.pub('ui_service', 'launchapp', app)
 
+    def menu_get(self, kind):
+        return self.pub('platform_service', MENU_KINDS[kind], {'action': 'get_menu_info'})
+
+    def menu_set(self, kind, menu_id, value):
+        return self.pub('platform_service', MENU_KINDS[kind], {'action': 'notify_value_changed', 'menu_id': menu_id, 'menu_value': str(value)})
+
+    def menu_msg(self, kind):
+        items = self.menus.get(kind)
+        return {'t': 'menu', 'kind': kind, 'status': 'ok' if items else ('wait' if items is None else 'none'), 'items': list(items.values()) if items else []}
+
     # MQTT callbacks (these run on paho's thread)
     def _connected(self, client, userdata, flags, rc, *a):
         if rc != 0:
@@ -794,6 +865,15 @@ class TV:
         elif topic.endswith('/ui_service/state') or topic.endswith('/gettvstate'):
             if isinstance(data, dict):
                 self.on_event({'t': 'tvstate', 'data': data})
+        elif topic.endswith('/data/picturesetting') or topic.endswith('/data/soundsetting'):
+            kind = 'picture' if topic.endswith('picturesetting') else 'sound'
+            got = [tidy_menu_item(i) for i in menu_items_in(data)]
+            if got:
+                have = self.menus.get(kind) or {}
+                for it in got:                                   # a reply can be the whole list or just the one that changed
+                    have[str(it['id'])] = it
+                self.menus[kind] = have
+                self.on_event(self.menu_msg(kind))
         elif 'sleep' in topic or topic.endswith('/tvsleep'):
             self.power = 'standby'
             self.on_event({'t': 'power', 'value': 'standby'})
@@ -970,8 +1050,8 @@ class Bridge:
             self.starts = 0
             if self.loop:
                 self.loop.call_soon_threadsafe(lambda: self.loop.create_task(self.take_over()))
-        if ev['t'] == 'sources':
-            pass
+        if ev['t'] == 'tv' and ev.get('value') and self.loop:
+            self.loop.call_soon_threadsafe(lambda: self.loop.create_task(self.probe_menus()))
         self.broadcast(ev)
 
     def watchdog(self, st):
@@ -1037,7 +1117,7 @@ class Bridge:
         return {'t': 'state', 'tv': t.connected, 'volume': t.volume if t.volume is not None else 30, 'mute': t.mute,
                 'source': t.source, 'power': t.power, 'sources': [tidy_source(s) for s in t.sources],
                 'streams': self.streams, 'apps': [app_info(a) for a in t.apps], 'channels': self.guide.now_next(),
-                'link': self.link, 'os': self.os_front(), 'osapps': self.osapps}
+                'link': self.link, 'os': self.os_front(), 'osapps': self.osapps, 'menus': {k: t.menu_msg(k) for k in MENU_KINDS}}
 
     # PMC TV -> TV
     async def handle(self, ws, path=None):
@@ -1121,6 +1201,19 @@ class Bridge:
         if t == 'channel':
             await self.tune(int(m.get('number', 1)))
             return None
+        if t == 'menu_get':                                 # the TV's own picture or sound list (asks the TV again; says "none" if it does not answer)
+            kind = m.get('kind')
+            if kind in MENU_KINDS:
+                asyncio.get_running_loop().create_task(self.probe_menus([kind]))
+                return tv.menu_msg(kind)
+            return None
+        if t == 'menu_set':                                 # change one setting on the TV itself
+            kind, mid, val = m.get('kind'), m.get('id'), str(m.get('value', ''))[:60]
+            if kind in MENU_KINDS and isinstance(mid, (int, str)) and re.fullmatch(r'[0-9A-Za-z_.-]{1,24}', str(mid)):
+                if tv.menus.get(kind) and str(mid) in tv.menus[kind]:
+                    tv.menus[kind][str(mid)]['value'] = val
+                tv.menu_set(kind, mid, val)
+            return None
         if t == 'launch':
             names = m.get('names') or [m.get('id', '')]
             self.expect = ([n.lower() for n in names], time.time() + 15)
@@ -1183,6 +1276,23 @@ class Bridge:
             tv.key('KEY_POWER')
             return None
         return {'t': 'error', 'msg': 'unknown command %s' % t}
+
+    async def probe_menus(self, kinds=None):
+        """Ask the TV for its picture and sound lists. If it says nothing after two tries, tell PMC TV so, instead of showing made-up settings."""
+        tv = self.tv
+        for kind in (kinds or list(MENU_KINDS)):
+            tv.menus[kind] = tv.menus.get(kind) or None
+        for attempt in range(2):
+            pending = [k for k in (kinds or list(MENU_KINDS)) if not tv.menus.get(k)]
+            if not pending or not tv.connected:
+                break
+            for k in pending:
+                tv.menu_get(k)
+            await asyncio.sleep(4)
+        for k in (kinds or list(MENU_KINDS)):
+            if not tv.menus.get(k):
+                tv.menus[k] = {}
+                self.broadcast(tv.menu_msg(k))
 
     async def pick_profile(self, n):
         await asyncio.sleep(float(self.c.get('pick_delay', 7)))

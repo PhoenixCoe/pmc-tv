@@ -10,6 +10,7 @@
     [/^\/?$|^\/home\/?$/, 'home', () => ({})],
     [/^\/who\/?$/, 'who', () => ({})],
     [/^\/setup\/?$/, 'setup', () => ({})],
+    [/^\/tv\/(picture|sound)\/?$/, 'tvset', m => ({ kind: m[1] })],
     [/^\/settings(?:\/([\w-]+))?\/?$/, 'settings', m => ({ cat: m[1] })],
     [/^\/apps\/([\w-]+)\/?$/, 'app', m => ({ app: m[1] })],
     [/^\/games(?:\/([\w-]+))?\/?$/, 'games', m => ({ game: m[1] })],
@@ -34,9 +35,10 @@
   // ---- the waves take the colour of what you are on: a person's picture, an app, a game; otherwise the TV's own colour ------------------
   let sceneTint = null;
   const tintOfEl = el => { try { if (!el) return null; if (el.dataset && el.dataset.tint) return el.dataset.tint; const t = el.querySelector && el.querySelector('[data-tint]'); return t ? t.dataset.tint : null; } catch (e) { return null; } };
-  PMC.retint = el => { PMC.stage.tint(tintOfEl(el) || sceneTint || PMC.dev.get('accent')); };
+  PMC.retint = el => { PMC.stage.tint(tintOfEl(el) || sceneTint || PMC.accent().tint); };
   PMC.on('focus', el => { if (!PMC.resting && !PMC.booting) PMC.retint(el); });
 
+  const PLATE = ['settings', 'search', 'manage', 'tvset', 'games'], PLATE_APPS = ['live', 'clock', 'radio'];
   function show(id, params, path, o) {
     const f = SCENES[id]; if (!f) return;
     const old = cur, el = h('div.scene.s-' + id);
@@ -45,6 +47,7 @@
     let inst;
     try { inst = f(params || {}, el) || {}; } catch (e) { console.error('scene ' + id, e); inst = {}; el.appendChild(h('div.crash', { text: 'Something went wrong opening this. Press Back.' })); }
     inst.el = inst.el || el; inst.id = id;
+    if (PLATE.indexOf(id) >= 0 || (id === 'app' && PLATE_APPS.indexOf((params || {}).app) >= 0)) inst.el.insertBefore(h('div.hbg.dim'), inst.el.firstChild);
     if (!inst.last && PMC.focus.cur && inst.el.contains(PMC.focus.cur)) inst.last = PMC.focus.cur;     // a screen that picked its own first focus keeps it
     main.appendChild(inst.el);
     if (!o.pop) { try { (o.replace ? history.replaceState : history.pushState).call(history, { p: path }, '', path); } catch (e) {} }
@@ -58,13 +61,14 @@
     if (id === 'app') { const a = PMC.apps.BUILTIN.find(b => b.route === '/apps/' + params.app); sceneTint = PMC.apps.tintOf(a); }
     else if (id === 'games' && params.game) sceneTint = PMC.apps.tintOf((PMC.games.DEFS || []).find(d => d.id === params.game));
     if (!PMC.resting && !PMC.booting) PMC.retint(PMC.focus.cur && inst.el.contains(PMC.focus.cur) ? PMC.focus.cur : null);
-    if (!PMC.resting && !PMC.booting && !PMC.asleep) PMC.stage.waves(PMC.dev.get('bg') === 'waves', id === 'who' || id === 'setup' ? .8 : .42);
+    if (!PMC.resting && !PMC.booting && !PMC.asleep) PMC.stage.waves(PMC.dev.get('bg') === 'waves', id === 'who' || id === 'setup' ? .8 : id === 'home' ? .6 : .4);
     PMC.emit('scene', { id, path });
   }
   PMC.refocus = () => { if (cur) { PMC.focus.cur = null; PMC.focus.enter(cur); } };
   addEventListener('popstate', () => { const r = resolve(location.pathname); if (r && PMC.me.id) show(r.id, r.params, location.pathname, { pop: true }); });
 
   // ---- keys every screen shares ----------------------------------------------------------------------------------------------
+  PMC.sceneId = () => curId;
   const quiet = () => curId === 'setup' || curId === 'who' || PMC.asleep || PMC.resting || PMC.booting;
   PMC.globalKey = k => {
     if (quiet() && !(k === 'power' && curId === 'who')) return false;
@@ -172,7 +176,7 @@
     ]);
     let ok = false; loaded.then(() => { ok = true; });
     const glOK = await PMC.stage.init($('#gl'));
-    PMC.stage.tint(PMC.dev.get('accent'));
+    PMC.stage.tint(PMC.accent().tint);
     if (/[?&]still\b/.test(location.search) || window.__pmcSkipIntro) { window.__pmcStill = true; await loaded; }
     else await PMC.stage.intro(t => ok && document.readyState === 'complete' && (!PMC.onPi || PMC.bridge.state.online || t > 9)).catch(() => {});
     await loaded;

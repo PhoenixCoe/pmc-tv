@@ -59,7 +59,7 @@
     waves(box) {
       const c = clock(false); box.appendChild(c.el);
       box.parentNode.classList.add('clear');
-      PMC.stage.waves(true, .5); PMC.stage.tint(PMC.dev.get('accent'));
+      PMC.stage.waves(true, .5); PMC.stage.tint(PMC.accent().tint);
       return () => { c.stop(); if (box.parentNode) box.parentNode.classList.remove('clear'); };
     },
 

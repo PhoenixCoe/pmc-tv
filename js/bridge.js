@@ -13,6 +13,7 @@
     volume: null, mute: false, source: null, power: 'on',
     sources: [], apps: [], channels: [], streams: [],
     version: '',
+    menus: { picture: { status: 'wait', items: [] }, sound: { status: 'wait', items: [] } },   // the TV's own lists; status wait | ok | none
   };
   const B = PMC.bridge = { state: S };
   const emit = (t, d) => (listeners[t] || []).slice().forEach(f => { try { f(d, S); } catch (e) { console.error(e); } });
@@ -64,12 +65,14 @@
     switch (m.t) {
       case 'state':
         ['tv', 'volume', 'mute', 'source', 'power', 'link', 'version'].forEach(k => { if (m[k] !== undefined) S[k] = m[k]; });
+        if (m.menus) Object.keys(m.menus).forEach(k => { S.menus[k] = { status: m.menus[k].status, items: m.menus[k].items || [] }; });
         ['sources', 'channels', 'streams', 'apps'].forEach(k => { if (Array.isArray(m[k])) S[k] = m[k]; });
         emit('status', S); emit('volume', S); emit('sources', S); emit('apps', S); emit('channels', S); break;
       case 'volume':
         if (typeof m.value === 'number') S.volume = m.value;
         if (typeof m.mute === 'boolean') S.mute = m.mute;
         emit('volume', Object.assign({}, S, { fromTV: !!m.remote })); break;
+      case 'menu': if (m.kind && S.menus[m.kind]) { S.menus[m.kind] = { status: m.status, items: m.items || [] }; emit('menu', m); } break;
       case 'sources': if (Array.isArray(m.list)) { S.sources = m.list; emit('sources', S); } break;
       case 'source': S.source = String(m.id); emit('source', S); emit('sources', S); break;
       case 'channels': if (Array.isArray(m.list)) { S.channels = m.list; emit('channels', S); } break;
@@ -110,6 +113,14 @@
   B.pairStart = () => send({ t: 'pair_start' });
   B.pairPin = pin => send({ t: 'pair_pin', pin });
   B.browse = o => B.request(Object.assign({ t: 'browse' }, o), 25000);
+  // the TV's picture and sound lists. Ask (the TV answers in a moment, or the status becomes 'none'); change one setting.
+  B.menuGet = kind => { S.menus[kind] = { status: 'wait', items: [] }; return send({ t: 'menu_get', kind }); };
+  B.menuSet = (kind, item, value) => {
+    if (!S.tv) return false;
+    const it = S.menus[kind].items.find(x => String(x.id) === String(item.id)); if (it) it.value = String(value);
+    emit('menu', { kind });
+    return send({ t: 'menu_set', kind, id: item.id, value: String(value) });
+  };
   B.iconFor = names => { const l = (names || []).map(n => n.toLowerCase()); const x = S.apps.find(a => l.indexOf(String(a.name || '').toLowerCase()) >= 0); return x && x.icon || ''; };
 
   document.addEventListener('visibilitychange', () => B.front(!document.hidden));

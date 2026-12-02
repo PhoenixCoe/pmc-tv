@@ -44,6 +44,8 @@
   }, 5000);
   PMC.on('activity', () => { if (sleep.at && sleep.at - Date.now() < 61000) { sleep.set(15); sleep.warned = false; } });
 
+  PMC.cycleAccent = d => { const L = ['green', 'burgundy', 'person'], i = Math.max(0, L.indexOf(PMC.dev.get('accentMode'))); PMC.dev.set('accentMode', L[(i + d + L.length) % L.length]); PMC.applyLook(); };
+
   // ---- quick settings: a panel from the right with the things you reach for ------------------------------------------------------------------
   O.quick = () => {
     if (PMC.layers.top() && PMC.layers.top().name === 'quick') return;
@@ -60,7 +62,7 @@
       row({ icon: 'volume', label: 'Volume', value: () => linked() ? (s().mute ? 'Mute' : s().volume == null ? '—' : String(s().volume)) : 'Not linked', adj: d => O.volume(d), ok: () => O.mute(), dis: () => !linked() }),
       row({ icon: 'input', label: 'Input', value: () => { const x = s().sources.find(q => String(q.id) === String(s().source)); return linked() ? (x ? (x.label || x.name) : '—') : 'Not linked'; }, ok: () => { layer.close(); O.sources(); } }),
       row({ icon: 'moon', label: 'Sleep timer', value: () => sleep.at ? sleep.minutes() + ' min' : 'Off', adj: d => sleep.cycle(d), ok: () => sleep.cycle(1) }),
-      row({ icon: 'palette', label: 'Colour', value: () => swatch(PMC.dev.get('accent')), adj: d => { const i = PMC.COLOURS.indexOf(PMC.dev.get('accent')); const c = PMC.COLOURS[(i + d + PMC.COLOURS.length) % PMC.COLOURS.length]; PMC.dev.set('accent', c); PMC.applyLook(); PMC.stage.tint(c); }, ok: () => {} }),
+      row({ icon: 'palette', label: 'Accent', value: () => ({ green: 'Green', burgundy: 'Burgundy', person: 'Each person' })[PMC.dev.get('accentMode')] || 'Green', adj: d => PMC.cycleAccent(d), ok: () => PMC.cycleAccent(1) }),
       row({ icon: 'sliders', label: 'Background', value: () => PMC.dev.get('bg') === 'waves' ? 'Waves' : 'Plain', ok: () => { const v = PMC.dev.get('bg') === 'waves' ? 'plain' : 'waves'; PMC.dev.set('bg', v); PMC.stage.waves(v === 'waves', .8); }, adj: () => { const v = PMC.dev.get('bg') === 'waves' ? 'plain' : 'waves'; PMC.dev.set('bg', v); PMC.stage.waves(v === 'waves', .8); } }),
       row({ icon: 'volume', label: 'Menu sounds', value: () => PMC.dev.get('sounds') ? 'On' : 'Off', ok: () => PMC.dev.set('sounds', !PMC.dev.get('sounds')), adj: () => PMC.dev.set('sounds', !PMC.dev.get('sounds')) }),
       row({ icon: 'rest', label: 'Rest now', value: () => '', ok: () => { layer.close(); setTimeout(PMC.rest, 250); } }),

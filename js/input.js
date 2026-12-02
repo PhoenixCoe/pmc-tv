@@ -73,7 +73,7 @@
         const cur = f.cur;
         if (cur && cur._adj && (k === 'left' || k === 'right') && top && top.el && top.el.contains(cur)) { cur._adj(k === 'left' ? -1 : 1); return true; }
         if (cur && cur._key && cur._key(k) === true) return true;
-        if (!f.move(k) && top && top.edge) top.edge(k);
+        if (!f.move(k)) { if (top && top.edge) top.edge(k); else if (k === 'up' && PMC.dock) PMC.dock(); }
         return true;
       }
       case 'ok': if (f.cur) f.activate(f.cur); return true;

@@ -70,8 +70,8 @@
 
       look: () => {
         const bg = radio([['waves', 'Waves'], ['plain', 'Plain black']], () => PMC.dev.get('bg'), v => { PMC.dev.set('bg', v); PMC.stage.waves(v === 'waves', .8); });
-        const sw = swatches(PMC.dev.get('accent'), c => { PMC.dev.set('accent', c); PMC.applyLook(); PMC.stage.tint(c); });
-        return { title: 'Pick a look.', sub: '', body: h('div.su-col', sw, group('Background', bg)), focus: sw.selected() };
+        const ac = radio([['green', 'Green'], ['burgundy', 'Burgundy'], ['person', 'Each person picks']], () => PMC.dev.get('accentMode'), v => { PMC.dev.set('accentMode', v); PMC.applyLook(); });
+        return { title: 'Pick a look.', sub: '', body: h('div.su-col', group('Accent', ac), group('Background', bg)), focus: ac.selected() };
       },
 
       network: () => {
@@ -128,8 +128,8 @@
       },
 
       done: () => {
-        const who = PMC.person, accent = PMC.dev.get('accent'), ci = PMC.COLOURS.indexOf(accent);
-        const chips = [who && who.name, ci >= 0 && COLOUR_NAMES[ci] + ' look', PMC.dev.get('bg') === 'waves' ? 'Waves' : 'Plain black', S().tv && 'TV linked', who && who.pin && 'PIN on'].filter(Boolean);
+        const who = PMC.person, am = PMC.dev.get('accentMode');
+        const chips = [who && who.name, (am === 'person' ? 'Own accent for each person' : PMC.accent().name + ' accent'), PMC.dev.get('bg') === 'waves' ? 'Waves' : 'Plain black', S().tv && 'TV linked', who && who.pin && 'PIN on'].filter(Boolean);
         return { title: who ? 'Nice to meet you, ' + who.name + '.' : 'All set.', sub: 'Settings has anything you want to change.',
           body: h('div.su-col', who ? h('div.pprev', PMC.avatar(who, 'big')) : null, h('ul.su-chips', chips.map((c, n) => h('li', { text: c, style: 'animation-delay:' + (.1 + n * .07) + 's' })))),
           label: 'Go to Home', next: async () => { await PMC.api('/system', { setupV: 2, setupDone: true }); PMC.system.setupV = 2; PMC.system.setupDone = true; if (PMC.person) PMC.go('/home'); else PMC.go('/who', { replace: true }); return false; } };

@@ -5,8 +5,10 @@
   const { h } = PMC;
   const B = () => PMC.bridge, S = () => PMC.bridge.state;
   const CATS = [
-    { id: 'display', name: 'Display', icon: 'palette' },
-    { id: 'sound', name: 'Sound', icon: 'volume' },
+    { id: 'picture', name: 'Picture', icon: 'image', tv: true },
+    { id: 'sound', name: 'Sound', icon: 'volume', tv: true },
+    { id: 'display', name: 'Look', icon: 'palette' },
+    { id: 'menus', name: 'Menu sounds', icon: 'note' },
     { id: 'home', name: 'Home', icon: 'home' },
     { id: 'apps', name: 'Apps', icon: 'apps' },
     { id: 'rest', name: 'Rest', icon: 'rest' },
@@ -36,7 +38,7 @@
     const catsEl = h('div.scats'), panel = h('div.spanel', { 'data-scroll': 'v' }), head = h('h1.stitle');
     const root = h('div.set', rail, h('div.sbody', catsEl, h('div.scol', head, panel)));
     el.appendChild(root);
-    let cat = CATS.find(c => c.id === params.cat) || CATS[0], deep = !!params.cat, painters = [], token = 0;
+    let cat = CATS.find(c => c.id === params.cat) || CATS[0], deep = !!params.cat && !(CATS.find(c => c.id === params.cat) || {}).tv, painters = [], token = 0;
 
     // ---- the pieces a settings row is made of
     const paintAll = () => painters.forEach(p => p());
@@ -68,16 +70,17 @@
     // ---- what each category holds
     const BUILD = {
       display: () => [
-        row({ label: 'Colour', sub: 'The accent on everything you highlight', value: () => h('span.swatches', PMC.COLOURS.map(c => h('i.sw2' + (c === PMC.dev.get('accent') ? '.on' : ''), { style: 'background:' + c }))),
-          adj: d => { const i = PMC.COLOURS.indexOf(PMC.dev.get('accent')); const c = PMC.COLOURS[(i + d + PMC.COLOURS.length) % PMC.COLOURS.length]; PMC.dev.set('accent', c); PMC.applyLook(); PMC.stage.tint(c); },
-          ok: () => { const i = PMC.COLOURS.indexOf(PMC.dev.get('accent')); const c = PMC.COLOURS[(i + 1) % PMC.COLOURS.length]; PMC.dev.set('accent', c); PMC.applyLook(); PMC.stage.tint(c); } }),
+        pick('Accent', 'accentMode', [['green', 'Green'], ['burgundy', 'Burgundy'], ['person', 'Each person’s own']], () => PMC.applyLook(), 'The colour of everything you highlight'),
+        pick('Theme', 'theme', [['dark', 'Dark'], ['colour', 'Colour']], () => PMC.applyLook(), 'Dark is black with soft waves. Colour fills the screen with your accent'),
         pick('Background', 'bg', [['waves', 'Waves'], ['plain', 'Plain black']], () => PMC.stage.waves(PMC.dev.get('bg') === 'waves', .8), 'Plain black is the kindest to an OLED'),
-        pick('Tile size', 'tile', [[6, 'Small'], [5, 'Medium'], [4, 'Large']], () => PMC.applyLook()),
+        pick('Tile size', 'tile', [[7, 'Small'], [6, 'Medium'], [5, 'Large']], () => PMC.applyLook(), 'Large shows fewer apps in a row'),
         pick('Text size', 'text', [[.9, 'Small'], [1, 'Medium'], [1.12, 'Large']], () => PMC.applyLook()),
         pick('Clock', 'clock24', [[true, '24-hour'], [false, '12-hour']]),
         tgl('Reduce motion', 'reduce', 'Fewer slides and fades', () => PMC.applyLook()),
       ],
-      sound: () => [
+      picture: () => [act('Picture', 'Mode, backlight, contrast and more, read from your TV', () => PMC.go('/tv/picture'), { icon: 'image' })],
+      sound: () => [act('Sound', 'Mode, bass, equaliser and more, read from your TV', () => PMC.go('/tv/sound'), { icon: 'volume' })],
+      menus: () => [
         tgl('Menu sounds', 'sounds', 'The soft taps when you move around'),
         pick('Menu volume', 'soundLevel', [[.5, 'Low'], [1, 'Medium'], [1.6, 'High']], () => { window.PMCSound && PMCSound.setLevel(PMC.dev.get('soundLevel')); PMC.snd('select'); }),
         tgl('Start-up sound', 'bootSound', 'The chime when PMC TV starts'),
@@ -157,10 +160,19 @@
       if (l.why && st !== 'ok') rows.push(note(l.why));
       if (l.fix && l.fix.length && st !== 'ok') rows.push(h('ol.steps', l.fix.map(t => h('li', { text: t }))));
       if (st === 'ok') { rows.push(info('Volume', S().volume == null ? '—' : String(S().volume)), info('Input', (S().sources.find(q => String(q.id) === String(S().source)) || {}).name || '—'), info('Apps found', String(S().apps.length))); }
+      if (st === 'ok') {
+        const m = S().menus, cnt = k => m[k].status === 'ok' ? m[k].items.length + ' found' : m[k].status === 'wait' ? 'Asking…' : 'Not shared';
+        rows.push(group('What your TV shares'),
+          info('Picture settings', cnt('picture'), m.picture.status === 'none'), info('Sound settings', cnt('sound'), m.sound.status === 'none'),
+          info('Volume and mute', S().volume == null ? 'Not shared' : 'Works', S().volume == null), info('Switch input', S().sources.length ? S().sources.length + ' found' : 'Not shared', !S().sources.length),
+          info('Open apps on the TV', S().apps.length ? S().apps.length + ' found' : 'Not shared', !S().apps.length), info('Channel list', S().channels.length ? S().channels.length + ' found' : 'Not shared', !S().channels.length),
+          info('Remote keys', 'Not tested here'));
+      }
       rows.push(group('Actions'));
       if (S().online) {
         rows.push(act(st === 'ok' ? 'Link again' : 'Link the TV', 'The TV shows a 4-digit code; type it here', () => pairFlow(), { chev: false }));
         rows.push(act('Check the link', '', () => { B().check(); PMC.toast('Checking…', { icon: 'refresh' }); }, { chev: false }));
+        if (st === 'ok') rows.push(act('Ask the TV for picture and sound again', '', () => { B().menuGet('picture'); B().menuGet('sound'); PMC.toast('Asking the TV…', { icon: 'refresh' }); setTimeout(() => render(cat, null, true), 6000); }, { chev: false }));
         if (st === 'ok') rows.push(act('Reload apps and inputs', '', () => { B().refresh(); PMC.toast('Asking the TV…', { icon: 'refresh' }); }, { chev: false }));
       }
       rows.push(act('Bridge address', B().address() || 'Not set', async () => { const v = await PMC.ask({ title: 'Bridge address', value: (B().address() || '').replace(/^ws:\/\//, ''), hint: 'The Raspberry Pi, e.g. 192.168.1.20', kind: 'url' }); if (v != null) { B().setAddress(v); PMC.toast('Trying ' + (v || 'default'), { icon: 'link' }); } }, { chev: false }));
@@ -258,7 +270,7 @@
       token++;
       cat = c; head.textContent = c.name; root.dataset.cat = c.id;
       painters = [];
-      const rows = BUILD[c.id]();
+      const rows = BUILD[c.id] ? BUILD[c.id]() : [];
       let idx = keepIdx;
       if (keepIdx === null && PMC.focus.cur && panel.contains(PMC.focus.cur)) idx = PMC.$$('.srow', panel).indexOf(PMC.focus.cur);
       PMC.clear(panel);
@@ -267,7 +279,7 @@
       if (idx != null && idx >= 0 && deep) { const all = PMC.$$('.srow', panel); const t = all[Math.min(idx, all.length - 1)]; if (t) PMC.focus.set(t, { quiet: true, instant: true }); }
     }
     const catBtns = CATS.map(c => PMC.f(h('button.scat' + (c.id === cat.id ? '.cur' : ''), { data: { key: c.id } }, h('span.icw', { html: PMC.icon(c.icon) }), h('span.cl', { text: c.name })), {
-      ok: () => enter(), focus: () => { if (!deep && c !== cat) { render(c); } catBtns.forEach((b, i) => b.classList.toggle('cur', CATS[i] === c)); }, quiet: true }));
+      ok: () => (c.tv ? PMC.go('/tv/' + c.id) : enter()), focus: () => { if (!deep && c !== cat) { render(c); } catBtns.forEach((b, i) => b.classList.toggle('cur', CATS[i] === c)); }, quiet: true }));
     catBtns.forEach(b => catsEl.appendChild(b));
 
     function setUrl(p) { try { history.replaceState({ p }, '', p); PMC.path = p; } catch (e) {} }
@@ -279,6 +291,7 @@
 
     render(cat);
     if (deep) root.classList.add('deep');
+    if (params.cat && !deep) setTimeout(() => { const f = PMC.focus.cur; if (root.isConnected && (!f || rail.contains(f))) PMC.focus.set(catBtns[CATS.indexOf(cat)], { quiet: true, instant: true }); }, 120);
     const inst = {
       el,
       last: deep ? null : catBtns[CATS.indexOf(cat)],
@@ -289,7 +302,7 @@
         if (catsEl.contains(cur)) {
           if (k === 'up' || k === 'down') { F.move(k, catsEl); return true; }
           if (k === 'left') { F.set(PMC.$('.ri.cur', rail) || PMC.$('.ri', rail)); return true; }
-          if (k === 'right') { enter(); return true; }
+          if (k === 'right') { const c = CATS[catBtns.findIndex(b => b === cur)]; if (c && c.tv) PMC.go('/tv/' + c.id); else enter(); return true; }
           return false;
         }
         if (panel.contains(cur)) {

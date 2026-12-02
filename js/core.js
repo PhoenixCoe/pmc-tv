@@ -121,9 +121,9 @@
     return s;
   };
   PMC.DEFAULTS = {
-    accent: '#337957', bg: 'waves', tile: 5, text: 1, labels: 'auto', reduce: false, clock24: true,
+    accentMode: 'green', theme: 'dark', bg: 'waves', tile: 6, text: 1, labels: 'auto', reduce: false, clock24: true,
     sounds: true, soundLevel: 1, bootSound: true, shift: true, rest: 10, standby: 15, saver: 'clock',
-    secSources: true, secGames: true, secShortcuts: true, recentFirst: true, weatherPlace: null,
+    secSources: true, secGames: true, secShortcuts: false, recentFirst: true, weatherPlace: null,
   };
   PMC.dev = { get: k => { const v = PMC.scope('dev').get(k); return v === undefined ? PMC.DEFAULTS[k] : v; }, set: (k, v) => PMC.scope('dev').set(k, v) };
   let meId = null;
@@ -134,17 +134,32 @@
     async use(id) { meId = id; if (id) await PMC.scope('p-' + id).sync(); },
   };
 
+  // ---- the two accents. Green or burgundy for the whole TV, or each person picks theirs. "plate" is the hard coloured block behind a focused thing,
+  // "hi" is the lighter one for thin lines and small words, "tint" is what the waves take.
+  PMC.ACCENTS = {
+    green: { name: 'Green', plate: '#337957', hi: '#4FA57C', soft: '#9BD3B0', panel: '#1E3A2D', tint: '#337957' },
+    burgundy: { name: 'Burgundy', plate: '#7E2A3E', hi: '#BC566F', soft: '#E8A9B8', panel: '#3A1C26', tint: '#8E3249' },
+  };
+  PMC.accentKey = () => { const m = PMC.dev.get('accentMode'); return m === 'person' ? (PMC.ACCENTS[PMC.me.get('accent', 'green')] ? PMC.me.get('accent', 'green') : 'green') : (PMC.ACCENTS[m] ? m : 'green'); };
+  PMC.accent = () => PMC.ACCENTS[PMC.accentKey()];
+
   // apply a look setting to the page: accent colour, sizes
   PMC.applyLook = () => {
-    const r = document.documentElement, a = PMC.dev.get('accent');
-    r.style.setProperty('--accent', a);
-    r.style.setProperty('--accent-dim', PMC.shade(a, -.55));
-    r.style.setProperty('--accent-ink', PMC.lum(a) > .6 ? '#171717' : '#FAFAF7');
-    r.style.setProperty('--cols', +PMC.dev.get('tile') + 1);
-    r.style.fontSize = (1.6 * PMC.dev.get('text')) + 'vh';
+    const r = document.documentElement, a = PMC.accent();
+    r.style.setProperty('--accent', a.plate);
+    r.style.setProperty('--accent-hi', a.hi);
+    r.style.setProperty('--accent-soft', a.soft);
+    r.style.setProperty('--accent-panel', a.panel);
+    r.style.setProperty('--accent-dim', PMC.shade(a.plate, -.55));
+    r.style.setProperty('--accent-ink', '#FBF6EC');
+        r.style.fontSize = (1.6 * PMC.dev.get('text')) + 'vh';
     document.body.classList.toggle('reduce', !!PMC.dev.get('reduce'));
+    document.body.classList.toggle('plate', PMC.dev.get('theme') === 'colour');
+    if (PMC.stage && PMC.stage.tint) PMC.stage.tint(a.tint);
     PMC.emit('look');
   };
+  PMC.on('pref', e => { if (e.key === 'accentMode' || e.key === 'accent' || e.key === 'theme') PMC.applyLook(); });
+  PMC.on('signin', () => PMC.applyLook());
 
   // the version this page was loaded as
   PMC.version = '';
