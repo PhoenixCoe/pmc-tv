@@ -31,7 +31,7 @@
     }
     function row(title, list, extra) {
       if (!list.length && !extra) return;
-      const s = h('section.sec'), r = h('div.agrid.lrow', { 'data-scroll': 'h', 'data-rise': '.9,.4,.15' });
+      const s = h('section.sec'), r = h('div.agrid.lrow', { 'data-scroll': 'h', 'data-rise': '1.8,.8,.3' });
       s.appendChild(h('h2', { text: title }));
       if (extra) r.appendChild(extra);
       list.forEach(a => r.appendChild(appTile(a)));

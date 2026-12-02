@@ -98,7 +98,7 @@ const HT = (() => {
     G.S = Math.max(6, H / 104);
     G.band = G.S * 11;
     G.reach = Math.hypot(W, H) / 2 + G.band * 2.5;
-    const lw = Math.min(W * .22, H * .22 * 2582 / 1454), lh = lw * 1454 / 2582;   // intro logo: 50in scale
+    const lw = Math.min(W * .14, H * .14 * 2582 / 1454), lh = lw * 1454 / 2582;   // intro logo: 50in scale
     const L = { x: W / 2 - lw / 2, y: H / 2 - lh / 2, w: lw, h: lh };
 
     // exact outline for cutting the logo dots (at drawing resolution)

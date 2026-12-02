@@ -1,4 +1,4 @@
-/* PMC TV: base, rail, Home, who's watching, dialogs, quick settings, keyboard, toasts. Sizes are in rem; 1rem is 1.85% of the screen's height. */
+/* PMC TV: base, rail, Home, who's watching, dialogs, keyboard, toasts. Sizes are in rem; 1rem is 1.85% of the screen's height. */
 @font-face{font-family:"PMC Symbols L2";src:url(/fonts/PMCSymbolsL2.woff2) format("woff2");unicode-range:U+0022,U+0023,U+0024,U+0025,U+0026,U+0027,U+002A,U+003C,U+003E,U+003F,U+0040,U+005B,U+005D,U+005E,U+005F,U+0060,U+007B,U+007C,U+007D,U+007E,U+00A1,U+00A3,U+00A9,U+00AB,U+00AE,U+00B0,U+00B1,U+00B7,U+00BB,U+00BF,U+00D7,U+00F7,U+2013,U+2014,U+2018,U+2019,U+201C,U+201D,U+2022,U+2026,U+2190,U+2191,U+2192,U+2193,U+2212,U+2713;font-display:block}
 @font-face{font-family:"PMC Symbols L4 Upright";src:url(/fonts/PMCSymbolsL4Upright.woff2) format("woff2");unicode-range:U+0022,U+0023,U+0024,U+0025,U+0026,U+0027,U+002A,U+003C,U+003E,U+003F,U+0040,U+005B,U+005D,U+005E,U+005F,U+0060,U+007B,U+007C,U+007D,U+007E,U+00A1,U+00A3,U+00A9,U+00AB,U+00AE,U+00B0,U+00B1,U+00B7,U+00BB,U+00BF,U+00D7,U+00F7,U+2013,U+2014,U+2018,U+2019,U+201C,U+201D,U+2022,U+2026,U+2190,U+2191,U+2192,U+2193,U+2212,U+2713;font-display:block}
 @font-face{font-family:"PMC Header";src:url(/fonts/PMCHeader.woff2) format("woff2");font-display:block}
@@ -52,10 +52,10 @@ body.reduce *,body.reduce *::before{transition-duration:0s!important;animation-d
 
 /* the rail */
 .wl{position:absolute;left:0;top:0;width:13rem;height:100%;background:none;clip-path:polygon(0 0,100% 0,calc(100% - 10.42rem) 100%,0 100%);z-index:7;border-right:0}
-.wl::before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(168deg,var(--accent-panel) 0%,rgba(11,11,11,.9) 46%,rgba(11,11,11,0) 100%)}
-.wl::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;background:linear-gradient(to bottom,var(--accent-hi),rgba(0,0,0,0) 88%);clip-path:polygon(calc(100% - .3rem) 0,100% 0,calc(100% - 10.42rem) 100%,calc(100% - 10.72rem) 100%)}
-.wl .dots{position:absolute;top:0;right:0;bottom:0;left:0;background:var(--accent-hi);opacity:.42;-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
-body.plate .wl::before{background:var(--accent-panel)}body.plate .wl .dots{opacity:.5;background-image:radial-gradient(circle,rgba(0,0,0,.55) 22%,transparent 24%)}
+.wl::before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:#080808}
+.wl::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;background:var(--accent-hi);clip-path:polygon(calc(100% - .3rem) 0,100% 0,calc(100% - 10.42rem) 100%,calc(100% - 10.72rem) 100%)}
+.wl .dots{display:none;position:absolute;top:0;right:0;bottom:0;left:0;background:var(--accent-hi);opacity:.42;-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+
 .wl .stripw{position:absolute;left:1.2rem;top:2rem;right:auto;z-index:2}
 .wl .strip{flex-direction:column;align-items:flex-start;height:auto;padding:.5rem 1rem .4rem;gap:.35rem}
 .wl .strip .tm{order:-1;font-size:2rem;line-height:1;letter-spacing:.02em}.wl .strip .vl{margin:0;color:#B5B0A6}.wl .strip .vl:empty{display:none}.wl .strip.f .vl{color:#333}

@@ -1,5 +1,5 @@
-/* Weather, from Open-Meteo (free, no account). A big reading on a colour plate that follows the weather,
-   hours and days as slanted tiles along the bottom. Move along them and the reading changes to match. */
+/* Weather, from Open-Meteo (free, no account). The whole screen is the sky: it follows the weather and the time of day,
+   with the big reading on top and hours and days as slanted glass tiles along the bottom. Move along them and the sky and reading change to match. */
 (() => {
   'use strict';
   const { h } = PMC;
@@ -35,32 +35,90 @@
   };
 
 
-  // the colour a kind of weather wears: [plate, ink]
-  const COL = { clear: ['#E5B53C', '#1A1A1A'], partly: ['#8DB2D8', '#14202D'], cloud: ['#6E7C8C', '#FAFAF7'], fog: ['#8A8F94', '#FAFAF7'], drizzle: ['#4C8CB5', '#FAFAF7'], rain: ['#2F5F9E', '#FAFAF7'], snow: ['#CFE3EE', '#14202D'], storm: ['#5B3E8C', '#FAFAF7'] };
-  const NIGHT = { clear: ['#2B3A6B', '#FAFAF7'], partly: ['#3C4F7A', '#FAFAF7'] };
-  const tint = (kind, night) => (night && NIGHT[kind]) || COL[kind] || COL.cloud;
+  // ---- the sky: fills the whole screen behind everything and follows the weather being looked at (hover an hour and the sky changes to match)
+  const SKY = {   // [day top, day bottom], [night top, night bottom]
+    clear: [['#2C7BD3', '#8FC8F2'], ['#060B22', '#1A2A5E']], partly: [['#4C84BC', '#A2BDD6'], ['#0C1530', '#2A3A63']],
+    cloud: [['#566170', '#8E98A3'], ['#161C26', '#303B49']], fog: [['#788086', '#A5ABAF'], ['#1E242B', '#3A444C']],
+    drizzle: [['#2F4B6B', '#6381A0'], ['#0E1826', '#27394E']], rain: [['#223B5A', '#4B6A89'], ['#0A1220', '#1E2F44']],
+    snow: [['#6C86A0', '#B3C4D3'], ['#1F2D42', '#5A6D84']], storm: [['#1B1530', '#4A3C6B'], ['#0B0817', '#2B2342']],
+  };
+  const rgb = hex => { const n = parseInt(hex.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
+  function makeSky() {
+    const W = 960, H = 540, cv = h('canvas.wxsky', { width: W, height: H }), g = cv.getContext('2d');
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    // one soft cloud, drawn once and reused
+    const spr = document.createElement('canvas'); spr.width = 360; spr.height = 150;
+    { const c = spr.getContext('2d'); [[110, 90, 62], [180, 70, 74], [250, 88, 60], [150, 100, 52], [215, 104, 50]].forEach(([x, y, r]) => { const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2); }); }
+    let kind = 'clear', night = false, top = rgb('#2C7BD3'), bot = rgb('#8FC8F2'), tt = top.slice(), tb = bot.slice();
+    let seeded = false, clouds = [], drops = [], flakes = [], stars = [], flash = 0, nextFlash = 0, raf = 0, last = 0, on = true;
+    const reduce = () => document.body.classList.contains('reduce');
+    function seed() {
+      const dark = kind === 'rain' || kind === 'drizzle' || kind === 'storm';
+      const nc = { clear: 0, partly: 5, cloud: 9, fog: 8, drizzle: 9, rain: 10, snow: 7, storm: 11 }[kind] || 0;
+      clouds = Array.from({ length: nc }, () => ({ x: rnd(-200, W), y: rnd(-10, kind === 'fog' ? H - 150 : 240), s: rnd(.8, 1.9), v: rnd(.08, .28), a: kind === 'fog' ? rnd(.1, .22) : dark ? rnd(.22, .4) : night ? rnd(.1, .22) : rnd(.35, .7) }));
+      const nd = { drizzle: 70, rain: 150, storm: 230 }[kind] || 0;
+      drops = Array.from({ length: nd }, () => ({ x: rnd(0, W + 80), y: rnd(0, H), l: rnd(10, 22), v: rnd(11, 19) * (kind === 'drizzle' ? .6 : 1) }));
+      flakes = Array.from({ length: kind === 'snow' ? 130 : 0 }, () => ({ x: rnd(0, W), y: rnd(0, H), r: rnd(1, 3.2), v: rnd(.6, 1.8), p: rnd(0, 6.3) }));
+      stars = Array.from({ length: night && (kind === 'clear' || kind === 'partly' || kind === 'cloud') ? 110 : 0 }, () => ({ x: rnd(0, W), y: rnd(0, H * .7), r: rnd(.6, 1.6), p: rnd(0, 6.3), a: rnd(.3, 1) }));
+      nextFlash = performance.now() + rnd(2500, 6000);
+    }
+    function frame(t) {
+      raf = 0;
+      // colours ease toward the target
+      for (let i = 0; i < 3; i++) { top[i] += (tt[i] - top[i]) * .09; bot[i] += (tb[i] - bot[i]) * .09; }
+      const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgb(' + top.map(Math.round) + ')'); gr.addColorStop(1, 'rgb(' + bot.map(Math.round) + ')');
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      const sec = t / 1000;
+      if (!night && (kind === 'clear' || kind === 'partly')) {      // sun
+        const r = 230 + Math.sin(sec * .6) * 14, sg = g.createRadialGradient(W * .78, H * .16, 0, W * .78, H * .16, r);
+        sg.addColorStop(0, 'rgba(255,246,200,.95)'); sg.addColorStop(.12, 'rgba(255,238,170,.75)'); sg.addColorStop(1, 'rgba(255,230,150,0)'); g.fillStyle = sg; g.fillRect(0, 0, W, H);
+      }
+      if (night && (kind === 'clear' || kind === 'partly')) {        // moon
+        const mg = g.createRadialGradient(W * .78, H * .17, 0, W * .78, H * .17, 130); mg.addColorStop(0, 'rgba(235,240,255,.35)'); mg.addColorStop(1, 'rgba(235,240,255,0)'); g.fillStyle = mg; g.fillRect(0, 0, W, H);
+        g.fillStyle = 'rgba(244,246,255,.96)'; g.beginPath(); g.arc(W * .78, H * .17, 26, 0, 6.3); g.fill();
+        g.fillStyle = 'rgb(' + top.map(Math.round) + ')'; g.beginPath(); g.arc(W * .78 + 11, H * .17 - 5, 23, 0, 6.3); g.fill();
+      }
+      stars.forEach(s => { g.fillStyle = 'rgba(255,255,255,' + (s.a * (.55 + .45 * Math.sin(sec * 1.4 + s.p))).toFixed(2) + ')'; g.fillRect(s.x, s.y, s.r, s.r); });
+      clouds.forEach(c => { c.x += c.v * (reduce() ? 0 : 1); if (c.x > W + 40) c.x = -360 * c.s; g.globalAlpha = c.a; g.drawImage(spr, c.x, c.y, 360 * c.s, 150 * c.s); });
+      g.globalAlpha = 1;
+      if (drops.length) { g.strokeStyle = 'rgba(210,225,245,.55)'; g.lineWidth = 1.2; g.beginPath(); drops.forEach(d => { g.moveTo(d.x, d.y); g.lineTo(d.x - d.l * .22, d.y + d.l); d.y += d.v; d.x -= d.v * .22; if (d.y > H) { d.y = -20; d.x = rnd(0, W + 80); } }); g.stroke(); }
+      if (flakes.length) { g.fillStyle = 'rgba(255,255,255,.9)'; flakes.forEach(f => { f.y += f.v; f.x += Math.sin(sec + f.p) * .5; if (f.y > H) { f.y = -6; f.x = rnd(0, W); } g.beginPath(); g.arc(f.x, f.y, f.r, 0, 6.3); g.fill(); }); }
+      if (kind === 'storm') { if (t > nextFlash) { flash = 1; nextFlash = t + rnd(3500, 9000); } if (flash > .02) { g.fillStyle = 'rgba(235,235,255,' + (flash * .4).toFixed(2) + ')'; g.fillRect(0, 0, W, H); flash *= .86; } }
+      schedule();
+    }
+    function schedule() {
+      if (!on || raf) return;
+      const settled = [0, 1, 2].every(i => Math.abs(top[i] - tt[i]) < .6 && Math.abs(bot[i] - tb[i]) < .6);
+      if (reduce() && settled) return;   // reduced motion: one still picture
+      raf = requestAnimationFrame(t => { if (t - last > 33) { last = t; frame(t); } else { raf = 0; schedule(); } });
+    }
+    return {
+      el: cv,
+      set(k, n) { if (seeded && k === kind && !!n === night) return; seeded = true; kind = k; night = !!n; const c = SKY[k] || SKY.cloud, p = c[n ? 1 : 0]; tt = rgb(p[0]); tb = rgb(p[1]); seed(); schedule(); },
+      stop() { on = false; if (raf) cancelAnimationFrame(raf); raf = 0; },
+    };
+  }
 
   PMC.appScene('weather', (params, el) => {
     const place = () => PMC.dev.get('weatherPlace');
     const head = PMC.appHead('Weather', 'cloudsun');
-    const plate = h('div.wxplate'), when = h('small.wxwhen'), big = h('div.wxbig'), cond = h('h2.wxcond'), l1 = h('p'), l2 = h('p'), ic = h('span.wxic');
-    plate.appendChild(h('span.dots'));
-    plate.appendChild(h('div.wxin', ic, h('div.wxtx', when, big, cond, l1, l2)));
+    const when = h('small.wxwhen'), big = h('div.wxbig'), cond = h('h2.wxcond'), line = h('p.wxline'), ic = h('span.wxic');
+    const hero = h('div.wxhero', when, big, h('div.wxrow', ic, cond), line);
+    const sky = makeSky(), shade = h('div.wxshade');
     const info = h('div.wxinfo'), hours = h('div.wxtr.hrs', { 'data-scroll': 'h' }), days = h('div.wxtr.dys', { 'data-scroll': 'h' });
     const hl = h('h3.wxl.l1', { text: 'Next hours' }), dl_ = h('h3.wxl.l2', { text: 'This week' });
-    const root = h('div.app.wx', head, plate, info, hl, hours, dl_, days);
+    const root = h('div.app.wx', sky.el, shade, head, hero, info, hl, hours, dl_, days);
     el.appendChild(root);
-    let token = 0, now = null, first = null;
+    let token = 0, now = null, first = null, lastData = null;
 
     function preview(v) {
-      const c = tint(v.kind, v.night);
-      plate.style.setProperty('--pb', c[0]); plate.style.setProperty('--pf', c[1]);
+      sky.set(v.kind, v.night);
       when.textContent = v.when; big.textContent = v.temp; cond.textContent = v.label; ic.innerHTML = PMC.icon(v.icon);
-      l1.textContent = v.l1 || ''; l2.textContent = v.l2 || '';
+      line.textContent = [v.l1, v.l2].filter(Boolean).join('   ·   ');
     }
     const hourName = iso => { const hh = +iso.slice(11, 13); return PMC.dev.get('clock24') ? String(hh).padStart(2, '0') + ':00' : (hh % 12 || 12) + (hh < 12 ? ' am' : ' pm'); };
     const clockName = iso => { const hh = +iso.slice(11, 13), mm = iso.slice(14, 16); return PMC.dev.get('clock24') ? String(hh).padStart(2, '0') + ':' + mm : (hh % 12 || 12) + ':' + mm + (hh < 12 ? ' am' : ' pm'); };
-    const show = on => { [plate, info, hl, hours, dl_, days].forEach(x => x.style.display = on ? '' : 'none'); };
+    const show = on => { [hero, info, hl, hours, dl_, days].forEach(x => x.style.display = on ? '' : 'none'); if (!on) sky.set('cloud', true); };
     let msgEl = null;
     const msg = (title, text, label, ok) => {
       show(false); if (msgEl) msgEl.remove();
@@ -69,8 +127,7 @@
       if (b) PMC.focus.set(b, { quiet: true, instant: true });
     };
     const tile = (key, label, v, sub, onFocus) => {
-      const c = tint(v.kind, v.night);
-      return PMC.f(h('button.wxt', { data: { key }, style: '--bg:' + c[0] + ';--fg:' + c[1] }, h('span.fc', h('span.pl', h('span.dots'), h('span.in', h('small', { text: label }), h('span.ti', { html: PMC.icon(v.icon) }), h('b', { text: v.temp }), h('em', { text: sub || '' }))))), { quiet: true, focus: onFocus });
+      return PMC.f(h('button.wxt', { data: { key } }, h('span.fc', h('span.pl', h('span.dots'), h('span.in', h('small', { text: label }), h('span.ti', { html: PMC.icon(v.icon) }), h('b', { text: v.temp }), h('em', { text: sub || '' }))))), { quiet: true, focus: onFocus });
     };
 
     async function load() {
@@ -88,6 +145,7 @@
     }
 
     function draw(d) {
+      lastData = d;
       if (msgEl) { msgEl.remove(); msgEl = null; }
       show(true);
       const c = d.current, dl = d.daily, deg = v => Math.round(v) + '°', night = !c.is_day, wi = WMO(c.weather_code, night);
@@ -119,6 +177,7 @@
       PMC.focus.set(first, { quiet: true, instant: true });
     }
     load();
-    return { el, noFirst: true, back: PMC.backDefault, destroy() { head._stop(); }, get last() { return this._l || first; }, set last(v) { this._l = v; } };
+    const op = PMC.on('pref', e => { if (e.key === 'clock24' && lastData) draw(lastData); });
+    return { el, noFirst: true, back: PMC.backDefault, destroy() { op(); sky.stop(); head._stop(); }, get last() { return this._l || first; }, set last(v) { this._l = v; } };
   });
 })();

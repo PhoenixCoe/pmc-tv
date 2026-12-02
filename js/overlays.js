@@ -44,7 +44,6 @@
   }, 5000);
   PMC.on('activity', () => { if (sleep.at && sleep.at - Date.now() < 61000) { sleep.set(15); sleep.warned = false; } });
 
-  PMC.cycleAccent = d => { const L = ['green', 'burgundy', 'person'], i = Math.max(0, L.indexOf(PMC.dev.get('accentMode'))); PMC.dev.set('accentMode', L[(i + d + L.length) % L.length]); PMC.applyLook(); };
 
   // ---- power ----------------------------------------------------------------------------------------------------------------------------------------
   O.power = () => {

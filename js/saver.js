@@ -16,7 +16,8 @@
     // the time is checked every few seconds; the clock steps to a new spot once a minute, in the first seconds of it
     let last = -1;
     const iv = setInterval(() => { paint(); const m = new Date().getMinutes(); if (m !== last) { last = m; place(); } }, 4000);
-    return { el, stop: () => clearInterval(iv) };
+    const op = PMC.on('pref', e => { if (e.key === 'clock24') paint(); });
+    return { el, stop: () => { clearInterval(iv); op(); } };
   }
 
   const KINDS = {

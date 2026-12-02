@@ -6,25 +6,25 @@
   const TV = [
     T('youtube', 'YouTube', '#FF0000', 'youtube.png', 'w', ['YouTube'], 'https://www.youtube.com/tv', { starter: 1 }),
     T('netflix', 'Netflix', '#141414', 'netflix.svg', 'h', ['Netflix'], 'https://www.netflix.com', { starter: 1, profiles: 1 }),
-    T('primevideo', 'Prime Video', '#0779FF', 'primevideo.svg', 'w', ['Prime Video', 'Amazon Prime Video', 'Amazon'], 'https://www.primevideo.com', { starter: 1, profiles: 1 }),
+    T('primevideo', 'Prime Video', '#0779FF', 'primevideo.svg', 'w', ['Prime Video', 'Amazon Prime Video', 'Amazon'], 'https://www.primevideo.com', { starter: 1, profiles: 1, big: 1 }),
     T('disney', 'Disney+', '#113CCF', 'disney.png', 'w', ['Disney+', 'Disney Plus'], 'https://www.disneyplus.com', { starter: 1, profiles: 1 }),
-    T('iplayer', 'BBC iPlayer', '#FF4C96', 'iplayer.svg', 'w', ['BBC iPlayer', 'iPlayer'], 'https://www.bbc.co.uk/iplayer', { starter: 1 }),
-    T('bbcsounds', 'BBC Sounds', '#FFFFFF', 'bbcsounds.svg', 'w', ['BBC Sounds', 'Sounds'], 'https://www.bbc.co.uk/sounds'),
-    T('itvx', 'ITVX', '#DEEB52', 'itvx.svg', 'h', ['ITVX', 'ITV Hub', 'ITV'], 'https://www.itv.com', { starter: 1 }),
-    T('channel4', 'Channel 4', '#000000', 'channel4.svg', 'h', ['Channel 4', 'All 4', 'All4'], 'https://www.channel4.com', { starter: 1 }),
+    T('iplayer', 'BBC iPlayer', '#FF4C96', 'iplayer.svg', 'h', ['BBC iPlayer', 'iPlayer'], 'https://www.bbc.co.uk/iplayer', { starter: 1, stack: 1 }),
+    T('bbcsounds', 'BBC Sounds', '#FFFFFF', 'bbcsounds.svg', 'h', ['BBC Sounds', 'Sounds'], 'https://www.bbc.co.uk/sounds', { stack: 1 }),
+    T('itvx', 'ITVX', '#DEEB52', 'itvx.svg', 'h', ['ITVX', 'ITV Hub', 'ITV'], 'https://www.itv.com', { starter: 1, big: 1 }),
+    T('channel4', 'Channel 4', '#AAFF89', 'channel4.svg', 'h', ['Channel 4', 'All 4', 'All4'], 'https://www.channel4.com', { starter: 1 }),
     T('my5', '5', '#FBF433', '5.svg', 'h', ['5', 'My5', 'Channel 5'], 'https://www.channel5.com', { starter: 1 }),
     T('stv', 'STV Player', '#000000', 'stv.png', 'w', ['STV Player', 'STV'], 'https://player.stv.tv'),
     T('now', 'NOW', 'radial-gradient(circle at 44% 62%,rgba(150,240,244,.65) 0%,rgba(150,240,244,0) 32%),linear-gradient(135deg,#0B7F85 0%,#06565B 55%,#032F33 100%)', 'now.svg', 'w', ['NOW', 'NOW TV', 'Now'], 'https://www.nowtv.com', { starter: 1 }),
-    T('appletv', 'Apple TV', '#000000', 'appletv.svg', 'h', ['Apple TV', 'Apple TV+'], 'https://tv.apple.com'),
+    T('appletv', 'Apple TV', '#000000', 'appletv.svg', 'h', ['Apple TV', 'Apple TV+'], 'https://tv.apple.com', { big: 1 }),
     T('paramount', 'Paramount+', '#0064FF', 'paramount.png', 'w', ['Paramount+', 'Paramount Plus'], 'https://www.paramountplus.com'),
     T('pluto', 'Pluto TV', '#000000', 'pluto.png', 'w', ['Pluto TV'], 'https://pluto.tv'),
-    T('plex', 'Plex', '#1F1F1F', 'plex.svg', 'h', ['Plex'], 'https://app.plex.tv'),
+    T('plex', 'Plex', '#1F1F1F', 'plex.svg', 'h', ['Plex'], 'https://app.plex.tv', { big: 1 }),
     T('twitch', 'Twitch', '#9146FF', 'twitch.svg', 'h', ['Twitch'], 'https://www.twitch.tv'),
     T('dazn', 'DAZN', '#000000', 'dazn.svg', 'h', ['DAZN'], 'https://www.dazn.com'),
     T('bbcnews', 'BBC News', '#B80000', 'news.svg', 'w', ['BBC News'], 'https://www.bbc.co.uk/news'),
     T('spotify', 'Spotify', '#1ED760', 'spotify.svg', 'h', ['Spotify'], 'https://open.spotify.com', { starter: 1 }),
-    T('applemusic', 'Apple Music', '#FFFFFF', 'applemusic.svg', 'w', ['Apple Music'], 'https://music.apple.com', { starter: 1 }),
-    T('amazonmusic', 'Amazon Music', '#05111F', 'amazonmusic.svg', 'h', ['Amazon Music'], 'https://music.amazon.co.uk'),
+    T('applemusic', 'Apple Music', '#FFFFFF', 'applemusic.svg', 'h', ['Apple Music'], 'https://music.apple.com', { starter: 1, big: 1, stack: 1 }),
+    T('amazonmusic', 'Amazon Music', '#05111F', 'amazonmusic.svg', 'h', ['Amazon Music'], 'https://music.amazon.co.uk', { big: 1 }),
     T('youtubemusic', 'YouTube Music', '#000000', 'youtubemusic.svg', 'h', ['YouTube Music'], 'https://music.youtube.com'),
     T('tiktok', 'TikTok', '#000000', 'tiktok.svg', 'h', ['TikTok'], 'https://www.tiktok.com'),
   ];
@@ -101,7 +101,7 @@
     el.style.background = a.bg;
     const tn = A.tintOf(a); if (tn) el.dataset.tint = tn;
     el.style.color = a.fg || '#FAFAF7';
-    if (a.file) el.appendChild(PMC.h('img.lg.' + (a.fit || 'w'), { src: '/logos/apps/' + a.file, alt: a.name, draggable: 'false' }));
+    if (a.file) el.appendChild(PMC.h('img.lg.' + (a.fit || 'w') + (a.big ? '.big' : '') + (a.stack ? '.stack' : ''), { src: '/logos/apps/' + a.file, alt: a.name, draggable: 'false' }));
     else if (a.svg) el.appendChild(PMC.h('span.bi.gsvg', { html: a.svg }));
     else if (a.kind === 'builtin' && a.icon) el.appendChild(PMC.h('span.bi.pi', { html: PMC.icon(a.icon) }, PMC.h('b.bt', { text: a.name })));   // PMC's own apps: a big PMC icon with the name on the tile
     else if (a.icon) el.appendChild(PMC.h('span.bi', { html: PMC.icon(a.icon) }));

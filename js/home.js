@@ -60,7 +60,7 @@
     PMC.on('focus', el => {
       document.querySelectorAll('[data-rise]').forEach(row => {
         const kids = Array.prototype.filter.call(row.children, k => k.classList.contains('dt') || k.classList.contains('tile')), i = kids.indexOf(el), r = row.dataset.rise.split(',');
-        kids.forEach((k, j) => { const d = i < 0 ? 9 : Math.abs(j - i); k.style.setProperty('--rise', (d < r.length ? r[d] : '0') + 'rem'); });
+        kids.forEach((k, j) => { const d = i < 0 ? 9 : Math.abs(j - i); const v = d < r.length ? r[d] : '0'; k.style.setProperty('--rise', v + 'rem'); k.style.setProperty('--rs', v); });
       });
     });
   }
@@ -83,7 +83,7 @@
     }
     const icon = n => h('span.si', { html: PMC.icon(n) });
     function appArt(a) {
-      if (a.file) return h('img.lg.' + (a.fit || 'w'), { src: '/logos/apps/' + a.file, alt: a.name, draggable: 'false' });
+      if (a.file) return h('img.lg.' + (a.fit || 'w') + (a.big ? '.big' : '') + (a.stack ? '.stack' : ''), { src: '/logos/apps/' + a.file, alt: a.name, draggable: 'false' });
       if (a.svg) return h('span.si.gsvg', { html: a.svg });
       return icon(a.icon || 'apps');
     }
@@ -94,7 +94,7 @@
       if (PMC.dev.get('secSources')) {
         if (!st.tv || !st.sources.length) out.push({ key: 'link', name: st.online ? 'Link your TV' : 'No bridge', sub: st.online ? 'Inputs show here' : 'See TV link', art: icon('link'), bg: '#2A2A2A', u: 2, ok: () => PMC.go('/settings/tv') });
         else st.sources.forEach(x => {
-          const ic = srcIcon(x), on = String(st.source) === String(x.id), isTv = ic === 'tv', col = isTv ? ['#1F5D43', '#3FA070'] : SRC_COL[ic] || SRC_COL.input;
+          const ic = srcIcon(x), on = String(st.source) === String(x.id), isTv = ic === 'tv', col = isTv ? [PMC.shade(PMC.accent().plate, -.25), PMC.accent().hi] : SRC_COL[ic] || SRC_COL.input;
           out.push({ key: 's' + x.id, name: x.label || x.name, sub: on ? 'Watching' : [x.label ? x.name : '', x.signal === false ? 'No signal' : ''].filter(Boolean).join(' · '), art: icon(ic === 'tv' ? 'livetv' : ic), bg: col[0], plate: col[1], u: isTv ? 2 : 1, on,
             ok: () => { B.setSource(x); PMC.toast('Switching to ' + (x.label || x.name), { icon: 'input' }); } });
         });
@@ -130,7 +130,7 @@
   PMC.scene('home', (params, el) => {
     const B = PMC.bridge;
     const rail = PMC.rail('home'), strip = rail._strip;
-    const row = h('div.wrow', { 'data-scroll': 'h', 'data-rise': '1.5,.7,.25' });
+    const row = h('div.wrow', { 'data-scroll': 'h', 'data-rise': '3,1.4,.5' });
     const hero = PMC.f(h('button.whero', { data: { key: 'guide' } }), { ok: () => PMC.go('/apps/live'), quiet: true });
     el.appendChild(h('div.home.wo', h('div.hbg'), rail, hero, h('div.wstrip', row)));
     let moving = null, offs = [];
@@ -157,7 +157,7 @@
       const key = keep && PMC.focus.cur && PMC.focus.cur.dataset ? PMC.focus.cur.dataset.key : (PMC.homeFocus || null);
       const sl = row.scrollLeft;
       PMC.clear(row);
-      items().forEach(o => row.appendChild(card(o)));
+      items().forEach((o, i) => { const c = card(o); c.style.setProperty('--n', Math.min(i, 14)); row.appendChild(c); });
       row.scrollLeft = sl; paintHero();
       const t = key && PMC.$('[data-key="' + key + '"]', row);
       if (keep) { if (t) PMC.focus.set(t, { quiet: true, instant: true }); else PMC.focus.first(row); }
@@ -226,7 +226,7 @@
       vol.innerHTML = s.tv && s.volume != null ? PMC.icon(s.mute ? 'mute' : 'volume') + '<b>' + (s.mute ? '' : s.volume) + '</b>' : '';
       time.textContent = n.time + (n.ap ? ' ' + n.ap : '');
     };
-    paint(); const t = setInterval(paint, 15000); const o = PMC.bridge.on('volume', paint);
-    return { el, paint, stop() { clearInterval(t); o(); } };
+    paint(); const t = setInterval(paint, 15000); const o = PMC.bridge.on('volume', paint), op = PMC.on('pref', e => { if (e.key === 'clock24') paint(); });
+    return { el, paint, stop() { clearInterval(t); o(); op(); } };
   }
 })();

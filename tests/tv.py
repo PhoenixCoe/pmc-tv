@@ -78,7 +78,7 @@ FAKE_WS = r'''
   }
   window.WebSocket = FakeWS;
   localStorage.setItem('pmc-bridge', 'ws://pretend:8765');
-  const db = { profiles: [{ id: 'phoenix', name: 'Phoenix', colour: '#337957', pin: '' }], last: 'phoenix', system: { setupDone: true, setupV: 2 }, prefs: cfg.prefs || {} };
+  const db = { profiles: [{ id: 'phoenix', name: 'Phoenix', colour: (cfg.prefs && cfg.prefs._colour) || '#337957', pin: '' }], last: 'phoenix', system: { setupDone: true, setupV: 2 }, prefs: cfg.prefs || {} };
   if (cfg.prefs && Object.keys(cfg.prefs).length) localStorage.setItem('pmc-s-dev', JSON.stringify(cfg.prefs));
   if (!localStorage.getItem('pmc-demo')) localStorage.setItem('pmc-demo', JSON.stringify(db));
 })();

@@ -26,7 +26,7 @@ def run(p, prefs, tag, routes):
     b.close()
 with sync_playwright() as p:
     run(p, None, 'green', ROUTES)
-    run(p, {'accentMode': 'burgundy'}, 'burg', ['/home', '/settings/display', '/tv/picture', '/apps/live'])
+    run(p, {'_colour': '#7E2A3E'}, 'burg', ['/home', '/settings/display', '/tv/picture', '/apps/live'])
 sheet = Image.new('RGB', (1920, 540 * ((len(ims) + 1) // 2)))
 for i, im in enumerate(ims): sheet.paste(im, ((i % 2) * 960, (i // 2) * 540))
 sheet.save('/tmp/ov.png'); print('FAILS', fails)

@@ -31,5 +31,5 @@ with sync_playwright() as p:
     check('no errors', not pg.errs, str(pg.errs)); b.close()
     b, pg = start(p, tv=False); open_at(pg, '/home'); w = where(pg)
     check('no TV: link tile first', w['key'] == 'link', str(w)); pg.screenshot(path='/tmp/h_notv.png'); check('no errors (no tv)', not pg.errs, str(pg.errs)); b.close()
-    b, pg = start(p, prefs={'accentMode': 'burgundy'}); open_at(pg, '/home'); key(pg, 'ArrowRight', 2); pg.screenshot(path='/tmp/h_burg.png'); check('no errors (burgundy)', not pg.errs, str(pg.errs)); b.close()
+    b, pg = start(p, prefs={'_colour': '#7E2A3E'}); open_at(pg, '/home'); key(pg, 'ArrowRight', 2); pg.screenshot(path='/tmp/h_burg.png'); check('no errors (burgundy)', not pg.errs, str(pg.errs)); b.close()
 print('FAILS', fails)

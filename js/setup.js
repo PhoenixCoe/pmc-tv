@@ -6,7 +6,7 @@
   'use strict';
   const { h } = PMC;
   const A = () => PMC.apps, B = () => PMC.bridge, S = () => PMC.bridge.state;
-  const COLOUR_NAMES = ['Green', 'Gold', 'Red', 'Blue', 'Purple', 'Teal', 'Pink', 'White'];
+  const COLOUR_NAMES = ['Green', 'Burgundy', 'Gold', 'Red', 'Blue', 'Purple', 'Teal', 'Pink', 'White'];
   const PROFILE = ['profile'];
 
   PMC.scene('setup', (params, el) => {
@@ -70,8 +70,7 @@
 
       look: () => {
         const bg = radio([['waves', 'Waves'], ['plain', 'Plain black']], () => PMC.dev.get('bg'), v => { PMC.dev.set('bg', v); PMC.stage.waves(v === 'waves', .8); });
-        const ac = radio([['green', 'Green'], ['burgundy', 'Burgundy'], ['person', 'Each person picks']], () => PMC.dev.get('accentMode'), v => { PMC.dev.set('accentMode', v); PMC.applyLook(); });
-        return { title: 'Pick a look.', sub: '', body: h('div.su-col', group('Accent', ac), group('Background', bg)), focus: ac.selected() };
+        return { title: 'Pick a look.', sub: '', body: h('div.su-col', group('Background', bg)), focus: bg.selected() };
       },
 
       network: () => {
@@ -128,8 +127,8 @@
       },
 
       done: () => {
-        const who = PMC.person, am = PMC.dev.get('accentMode');
-        const chips = [who && who.name, (am === 'person' ? 'Own accent for each person' : PMC.accent().name + ' accent'), PMC.dev.get('bg') === 'waves' ? 'Waves' : 'Plain black', S().tv && 'TV linked', who && who.pin && 'PIN on'].filter(Boolean);
+        const who = PMC.person;
+        const chips = [who && who.name, PMC.dev.get('bg') === 'waves' ? 'Waves' : 'Plain black', S().tv && 'TV linked', who && who.pin && 'PIN on'].filter(Boolean);
         return { title: who ? 'Nice to meet you, ' + who.name + '.' : 'All set.', sub: 'Settings has anything you want to change.',
           body: h('div.su-col', who ? h('div.pprev', PMC.avatar(who, 'big')) : null, h('ul.su-chips', chips.map((c, n) => h('li', { text: c, style: 'animation-delay:' + (.1 + n * .07) + 's' })))),
           label: 'Go to Home', next: async () => { await PMC.api('/system', { setupV: 2, setupDone: true }); PMC.system.setupV = 2; PMC.system.setupDone = true; if (PMC.person) PMC.go('/home'); else PMC.go('/who', { replace: true }); return false; } };
@@ -143,7 +142,7 @@
       if (!r || !r.ok) { PMC.toast({ taken: 'Someone already has that name', full: 'That is the most people', name: 'Letters, numbers and spaces only' }[r && r.error] || 'That did not work', { icon: 'warn', bad: true }); return false; }
       await PMC.loadPeople(); made = PMC.profiles.find(p => p.id === r.id);
       if (mode === 'add') { PMC.lastId = made.id; PMC.go('/who', { replace: true }); return false; }   // back to Who’s watching, with the new person lit
-      await PMC.me.use(made.id); PMC.person = made;
+      await PMC.me.use(made.id); PMC.person = made; PMC.applyLook();
     }
 
     // ---- drawing a screen

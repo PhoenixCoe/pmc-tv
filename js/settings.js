@@ -19,7 +19,7 @@
     { id: 'power', name: 'Power', icon: 'power' },
     { id: 'about', name: 'About', icon: 'info' },
   ];
-  const COLOUR_NAMES = ['Green', 'Gold', 'Red', 'Blue', 'Purple', 'Teal', 'Pink', 'White'];
+  const COLOUR_NAMES = ['Green', 'Burgundy', 'Gold', 'Red', 'Blue', 'Purple', 'Teal', 'Pink', 'White'];
 
   PMC.qrSvg = (text, dark, light) => {
     const q = qrcode(0, 'M'); q.addData(text); q.make();
@@ -70,8 +70,7 @@
     // ---- what each category holds
     const BUILD = {
       display: () => [
-        pick('Accent', 'accentMode', [['green', 'Green'], ['burgundy', 'Burgundy'], ['person', 'Each person’s own']], () => PMC.applyLook(), 'The colour of everything you highlight'),
-        pick('Theme', 'theme', [['dark', 'Dark'], ['colour', 'Colour']], () => PMC.applyLook(), 'Dark is black with soft waves. Colour fills the screen with your accent'),
+        pick('Theme', 'theme', [['dark', 'Dark'], ['colour', 'Colour']], () => PMC.applyLook(), 'Dark is black with soft waves. Colour fills the screen with your colour'),
         pick('Background', 'bg', [['waves', 'Waves'], ['plain', 'Plain black']], () => PMC.stage.waves(PMC.dev.get('bg') === 'waves', .8), 'Plain black is the kindest to an OLED'),
         pick('Tile size', 'tile', [[7, 'Small'], [6, 'Medium'], [5, 'Large']], () => PMC.applyLook(), 'Large shows fewer apps in a row'),
         pick('Text size', 'text', [[.9, 'Small'], [1, 'Medium'], [1.12, 'Large']], () => PMC.applyLook()),
@@ -85,7 +84,7 @@
         pick('Menu volume', 'soundLevel', [[.5, 'Low'], [1, 'Medium'], [1.6, 'High']], () => { window.PMCSound && PMCSound.setLevel(PMC.dev.get('soundLevel')); PMC.snd('select'); }),
         tgl('Start-up sound', 'bootSound', 'The chime when PMC TV starts'),
         act('Play a sound', 'Check it on your speakers', () => PMC.snd('wake'), { chev: false }),
-        note('TV volume is on the Quick settings panel (Menu button).'),
+        note('Change the TV volume with the volume buttons on your remote.'),
       ],
       home: () => [
         tgl('Sources row', 'secSources', 'The TV and its inputs, at the top of Home'),
@@ -198,7 +197,7 @@
     async function change(p, body, okMsg) {
       const a = await auth(p); if (a == null) return;
       const r = await PMC.api('/profiles/update', Object.assign({ id: p.id, auth: a }, body));
-      if (r && r.ok) { await PMC.loadPeople(); PMC.person = PMC.profiles.find(x => x.id === p.id) || PMC.person; PMC.toast(okMsg, { icon: 'check' }); render(cat, null, true); }
+      if (r && r.ok) { await PMC.loadPeople(); PMC.person = PMC.profiles.find(x => x.id === p.id) || PMC.person; PMC.applyLook(); PMC.toast(okMsg, { icon: 'check' }); render(cat, null, true); }
       else PMC.toast(r && r.error === 'auth' ? 'That PIN is not right' : r && r.error === 'taken' ? 'Someone already has that name' : 'That did not work', { icon: 'warn', bad: true });
     }
     function accountRows() {
@@ -280,7 +279,8 @@
     }
     const catBtns = CATS.map(c => PMC.f(h('button.scat' + (c.id === cat.id ? '.cur' : ''), { data: { key: c.id } }, h('span.icw', { html: PMC.icon(c.icon) }), h('span.cl', { text: c.name })), {
       ok: () => (c.tv ? PMC.go('/tv/' + c.id) : enter()), focus: () => { if (!deep && c !== cat) { render(c); } catBtns.forEach((b, i) => b.classList.toggle('cur', CATS[i] === c)); }, quiet: true }));
-    catBtns.forEach(b => catsEl.appendChild(b));
+    // the panel leans like the main sidebar, so each button sits a little further left the lower it is
+    catBtns.forEach((b, i) => { b.style.setProperty('--i', i); b.style.marginLeft = (1.1 - (5.6 + i * 4.05 + 1.85) / 6).toFixed(2) + 'rem'; catsEl.appendChild(b); });
 
     function setUrl(p) { try { history.replaceState({ p }, '', p); PMC.path = p; } catch (e) {} }
     function enter() {

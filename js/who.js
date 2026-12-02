@@ -14,7 +14,7 @@
     if (people.length < 6) cards.push(add);
     const time = h('div.wtime');
     const tick = () => { const n = PMC.now(); time.textContent = n.time + (n.ap ? ' ' + n.ap : ''); };
-    tick(); const clock = setInterval(tick, 15000);
+    tick(); const clock = setInterval(tick, 15000), offPref = PMC.on('pref', e => { if (e.key === 'clock24') tick(); });
     const power = PMC.f(h('button.cornerbtn', { html: PMC.icon('power') + '<b>Power</b>' }), { ok: () => PMC.overlays.power() });
 
     el.appendChild(h('div.who', h('img.wmark', { src: '/logos/pmc-mark-white.svg', alt: 'PMC' }), time,
@@ -44,7 +44,7 @@
         return false;
       },
       back() { return true; },
-      destroy() { clearInterval(clock); },
+      destroy() { clearInterval(clock); offPref(); },
     };
   });
 })();

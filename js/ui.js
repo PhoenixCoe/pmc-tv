@@ -18,7 +18,7 @@
     el.style.setProperty('--fsh', PMC.shade(p.colour, lum > .72 ? -.34 : -.45));
     return el;
   };
-  PMC.COLOURS = ['#337957', '#B49A57', '#B4503F', '#3F6FB4', '#7A55B4', '#2E9AA6', '#D46A8F', '#FAFAF7'];
+  PMC.COLOURS = ['#337957', '#7E2A3E', '#B49A57', '#B4503F', '#3F6FB4', '#7A55B4', '#2E9AA6', '#D46A8F', '#FAFAF7'];
 
   // ---- overlays: a panel above the screen that takes the keys until it closes --------------------------------------------
   const overlays = () => PMC.$('#overlays');

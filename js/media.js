@@ -94,8 +94,8 @@
     }
     draw();
     const o1 = B().on('channels', () => { if (!PMC.layers.count) draw(); });
-    const iv = setInterval(() => { if (!PMC.layers.count) draw(); }, 60000);
-    return { el, back: PMC.backDefault, destroy() { o1(); clearInterval(iv); head._stop(); } };
+    const iv = setInterval(() => { if (!PMC.layers.count) draw(); }, 60000), op = PMC.on('pref', e => { if (e.key === 'clock24') draw(); });
+    return { el, back: PMC.backDefault, destroy() { o1(); op(); clearInterval(iv); head._stop(); } };
   });
 
   // ---- Photos: a contact sheet. Small pictures edge to edge; the name shows on the one you are on

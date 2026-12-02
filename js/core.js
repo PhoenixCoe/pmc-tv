@@ -121,7 +121,7 @@
     return s;
   };
   PMC.DEFAULTS = {
-    accentMode: 'green', theme: 'dark', bg: 'waves', tile: 6, text: 1, labels: 'auto', reduce: false, clock24: true,
+    theme: 'dark', bg: 'waves', tile: 6, text: 1, labels: 'auto', reduce: false, clock24: true,
     sounds: true, soundLevel: 1, bootSound: true, shift: true, rest: 10, standby: 15, saver: 'clock',
     secSources: true, secGames: true, secShortcuts: false, recentFirst: true, weatherPlace: null,
   };
@@ -140,8 +140,14 @@
     green: { name: 'Green', plate: '#337957', hi: '#4FA57C', soft: '#9BD3B0', panel: '#1E3A2D', tint: '#337957' },
     burgundy: { name: 'Burgundy', plate: '#7E2A3E', hi: '#BC566F', soft: '#E8A9B8', panel: '#3A1C26', tint: '#8E3249' },
   };
-  PMC.accentKey = () => { const m = PMC.dev.get('accentMode'); return m === 'person' ? (PMC.ACCENTS[PMC.me.get('accent', 'green')] ? PMC.me.get('accent', 'green') : 'green') : (PMC.ACCENTS[m] ? m : 'green'); };
-  PMC.accent = () => PMC.ACCENTS[PMC.accentKey()];
+  // the highlight colour is the colour the signed-in person picked (green until someone is signed in)
+  PMC.accent = () => {
+    const c = (PMC.person && PMC.person.colour) || '#337957', up = c.toUpperCase();
+    if (up === '#337957') return PMC.ACCENTS.green;
+    if (up === '#7E2A3E') return PMC.ACCENTS.burgundy;
+    if (PMC.lum(c) > .6) return { name: 'White', plate: '#8A8A84', hi: '#D8D8D0', soft: '#EDEDE6', panel: '#2A2A28', tint: '#8A8A84' };
+    return { name: 'Custom', plate: c, hi: PMC.shade(c, .3), soft: PMC.shade(c, .6), panel: PMC.shade(c, -.7), tint: c };
+  };
 
   // apply a look setting to the page: accent colour, sizes
   PMC.applyLook = () => {
@@ -158,7 +164,7 @@
     if (PMC.stage && PMC.stage.tint) PMC.stage.tint(a.tint);
     PMC.emit('look');
   };
-  PMC.on('pref', e => { if (e.key === 'accentMode' || e.key === 'accent' || e.key === 'theme') PMC.applyLook(); });
+  PMC.on('pref', e => { if (e.key === 'theme') PMC.applyLook(); });
   PMC.on('signin', () => PMC.applyLook());
 
   // the version this page was loaded as

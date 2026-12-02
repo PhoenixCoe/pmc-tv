@@ -147,7 +147,7 @@
     return PMC.profiles;
   };
   PMC.signIn = async (p, quiet) => {
-    await PMC.me.use(p.id); PMC.person = p;
+    await PMC.me.use(p.id); PMC.person = p; PMC.applyLook();
     PMC.api('/profiles/last', { id: p.id });
     if (!quiet) PMC.snd('select');
     const to = PMC.pending || '/home'; PMC.pending = null;
@@ -186,7 +186,7 @@
     document.body.classList.add('up');
     window.__pmcReady = true;
   };
-  PMC.signOut = () => { PMC.me.use(null); PMC.person = null; PMC.go('/who', { replace: true }); };
+  PMC.signOut = () => { PMC.me.use(null); PMC.person = null; PMC.applyLook(); PMC.go('/who', { replace: true }); };
 
   // keep the TV's screen from sleeping on its own: a silent looping video (what a media player does)
   const keep = h('video', { muted: true, loop: true, playsinline: true, src: '/img/keepalive.mp4', style: 'position:fixed;width:2px;height:2px;opacity:.01;pointer-events:none' });
