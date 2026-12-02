@@ -2,7 +2,7 @@
 <body>
 <script src="icons.js"></script>
 <script>
-['foundations','light','controls','home','homeburg','quick','picture','picture2','sound','looks','unsupported'].forEach(n=>{const d=document.createElement('div');d.id='s-'+n;d.className='screen';document.body.appendChild(d)});
+['home','homerail','homeburg','homefocus','quick','settings','picture','picture2','picture3','sound','yourtv','unsupported','looks','plan','control','roku','webos','foundations','light','controls'].forEach(n=>{const d=document.createElement('div');d.id='s-'+n;d.className='screen';document.body.appendChild(d)});
 ICONS.snake='M20 5H9v6h8v7H4M20 5h.1';ICONS.blocks='M5 4h7v7H5zM12 11h7v7h-7z';ICONS.pong='M4 5v9M20 10v9M11 11h2v2h-2z';
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 const L=ic('chevron').replace('class="ic"','class="ic lf"'),R=ic('chevron');
@@ -10,9 +10,9 @@ const css=n=>getComputedStyle(document.body).getPropertyValue(n).trim();
 const seg=(v,n=24)=>{const k=Math.round(v/100*n);let s='';for(let i=0;i<n;i++)s+=`<i class="${i<k?'on':''} ${i===k-1?'hd':''}"></i>`;return `<div class="seg">${s}</div>`};
 const bseg=(v,max=50,n=25)=>{const c=(n-1)/2,k=Math.round(v/max*c);let s='';for(let i=0;i<n;i++){const on=k>=0?(i>=c&&i<=c+k):(i<=c&&i>=c+k);s+=`<i class="${i===c?'mid':''} ${on?'on':''} ${(k!==0&&i===c+k)?'hd':''}"></i>`}return `<div class="seg">${s}</div>`};
 const shade=(c,k)=>{let n;if(c.startsWith('#'))n=parseInt(c.slice(1),16);else{const m=c.match(/\d+/g).map(Number);n=m[0]<<16|m[1]<<8|m[2]}const f=x=>Math.max(0,Math.min(255,Math.round(k<0?x*(1+k):x+(255-x)*k)));return `rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`};
-const APPS={youtube:{n:'YouTube',bg:'#FF0000',f:'youtube.png',t:'#FF3B30'},netflix:{n:'Netflix',bg:'#000',f:'netflix.png',t:'#E50914'},prime:{n:'Prime Video',bg:'#00050D',f:'primevideo.png',t:'#00A8E1'},iplayer:{n:'BBC iPlayer',bg:'#000',f:'iplayer.png',t:'#F54997'},itvx:{n:'ITVX',bg:'#080808',f:'itvx.svg',h:1,t:'#C6E52C'},disney:{n:'Disney+',bg:'#113CCF',f:'disney.png',t:'#4A78F0'},all:{n:'All apps',bg:'#242424',i:'apps'},
+const APPS={youtube:{n:'YouTube',bg:'#FF0000',f:'youtube.png',t:'#FF3B30'},netflix:{n:'Netflix',bg:'#000',f:'netflix.png',t:'#E50914'},prime:{n:'Prime Video',bg:'#00050D',f:'primevideo.png',t:'#00A8E1'},iplayer:{n:'BBC iPlayer',bg:'#000',f:'iplayer.png',t:'#F54997'},itvx:{n:'ITVX',bg:'#080808',f:'itvx.svg',h:1,t:'#C6E52C'},disney:{n:'Disney+',bg:'#113CCF',f:'disney.png',t:'#4A78F0'},all:{n:'All apps',bg:'#242424',i:'apps'},spotify:{n:'Spotify',bg:'#1DB954',f:'spotify.svg',t:'#1DB954'},
  snake:{n:'Snake',bg:'#1F5D43',i:'snake',t:'#3FA070'},blocks:{n:'Blocks',bg:'#7A55B4',i:'blocks',t:'#9C78D8'},g2048:{n:'2048',bg:'#B49A57',x:'2048',t:'#D8BE78'},pong:{n:'Pong',bg:'#2a2a2a',i:'pong',t:'#BDBDB6'},photos:{n:'Photos',bg:'#7E6A33',i:'image',t:'#C9AE63'},weather:{n:'Weather',bg:'#1B6F7D',i:'cloudsun',t:'#2A93A3'},browser:{n:'Browser',bg:'#285493',i:'globe',t:'#3C74C2'}};
-const tile=(k,cls='')=>{const a=APPS[k];const inner=a.f?`<img class="${a.h?'h':''}" src="logos/${a.f}" alt="">`:a.x?`<span class="d" style="font-size:3.2rem;color:#141414">${a.x}</span>`:ic(a.i);return `<div class="tile ${cls}" data-k="${k}" style="--bg:${a.bg};${a.t?`--plate:${a.t}`:''}"><div class="art">${inner}</div><div class="name">${a.n}</div></div>`};
+const tile=(k,cls='',st='')=>{const a=APPS[k];const inner=a.f?`<img class="${a.h?'h':''}" src="logos/${a.f}" alt="">`:a.x?`<span class="d" style="font-size:2.4rem;color:#141414">${a.x}</span>`:ic(a.i);return `<div class="tile ${cls}" data-k="${k}" style="${st};--bg:${a.bg};${a.t?`--plate:${a.t}`:''}"><div class="art">${inner}</div><div class="name">${a.n}</div></div>`};
 
 /* dots: every glow, gradient and fade is made of halftone dots */
 function dots(cv,fn,cell,color,maxR){const W=cv.width=cv.clientWidth,H=cv.height=cv.clientHeight,c=cv.getContext('2d');c.fillStyle=color;let r=0;for(let y=cell/2;y<H+cell;y+=cell*.866,r++){for(let x=(r%2?cell:cell/2);x<W+cell;x+=cell){const v=fn(x,y,W,H);if(v<=.03)continue;c.beginPath();c.arc(x,y,v*cell*maxR,0,6.2832);c.fill()}}}
@@ -34,30 +34,40 @@ const head=(t,extra='')=>`<div class="back"><div class="chip">${ic('back')}Setti
 const help=(h,p,meta)=>`<div class="help"><h4>${h}</h4><p>${p}</p><div class="meta">${meta}</div></div>`;
 const status=t=>`<div class="status">${ic('check')}${t}</div>`;
 
-function strip(focus){return `<div class="strip"><div class="chips">
- <div class="chip sel ${focus==='tv'?'f':''}">${ic('livetv')}TV <small>Watching</small></div>
- <div class="chip">${ic('gamepad')}PlayStation</div><div class="chip">${ic('stick')}Fire Stick</div>
- <div class="chip off">${ic('link')}HDMI 3 <small>No signal</small></div></div>
- <div class="right"><div class="ib">${ic('search')}</div><div class="ib">${ic('image')}</div><div class="ib">${ic('volume')}</div><div class="ib">${ic('gear')}</div><div class="ib">${ic('power')}</div>
- <span class="av">P</span><div class="clock">20:44</div></div></div>`}
+const RAIL=[['home','Home'],['search','Search'],['apps','Apps'],['gear','Settings']];
+function rail(cur,focus,open){return `<nav class="rail ${open?'open':''}"><div class="ri me ${focus==='me'?'f':''}"><span class="icw"><span class="av sm">P</span></span><span class="rl">Phoenix</span></div>
+ <div class="rmid">${RAIL.map(r=>`<div class="ri ${cur===r[0]?'cur':''} ${focus===r[0]?'f':''}"><span class="icw">${ic(r[0])}</span><span class="rl">${r[1]}</span></div>`).join('')}</div>
+ <div class="ri ${focus==='power'?'f':''}"><span class="icw">${ic('power')}</span><span class="rl">Power</span></div></nav>`}
+function topbar(){return `<div class="topbar"><div class="brand"><img src="logos/pmc-mark-white.svg" alt="PMC"><span class="d">TV</span><span class="hi">Evening, Phoenix</span></div><div class="right"><span class="vol">${ic('volume')}32</span><div class="clock">20:44</div></div></div>`}
+const SRC=[['livetv','TV','Watching','sel'],['gamepad','PlayStation','HDMI 1',''],['stick','Fire Stick','HDMI 2',''],['link','HDMI 3','No signal','off']];
+const CH=[[1,'BBC One','The Apprentice',62,'#2C4F8A'],[2,'BBC Two','Mastermind',35,'#2C4F8A'],[3,'ITV1','Coronation Street',80,'#3D6B2A'],[4,'Channel 4','The Great British Bake Off',48,'#5B3E8E'],[5,'Channel 5','All Creatures Great and Small',20,'#7A2E3B']];
 function home(focus){
- const apps=['youtube','netflix','prime','iplayer','itvx','disney','all'].map(k=>tile(k,focus===k?'f':'')).join('');
- const games=['snake','blocks','g2048','pong','photos','weather','browser'].map(k=>tile(k,focus===k?'f':'')).join('');
- return `<canvas class="dots" data-hz></canvas><canvas class="dots" data-halo></canvas>${strip(focus)}
- <div class="hero"><div class="txt"><div class="m d">On now · BBC One</div><h1>The Great British<br>Bake Off</h1><div class="sub">Week 4: Bread <span>· 20:00 – 21:00 · 34 min left</span></div>
-  <div class="btns"><div class="btn p ${focus==='watch'?'f':''}">${ic('play')}Watch</div><div class="btn">Guide</div></div></div><div class="art"><canvas class="dots" data-art></canvas></div></div>
- <div class="sech m d" style="top:31rem">Apps</div><div class="row abs" style="left:5.6rem;top:33.5rem">${apps}</div>
- <div class="sech m d" style="top:45.4rem">Games and shortcuts</div><div class="row abs" style="left:5.6rem;top:47.8rem">${games}</div>`}
-
+ const src=SRC.map((s,i)=>`<div class="chip ${s[3]} ${focus==='src'+i?'f':''}">${ic(s[0])}${s[1]} <small>${s[2]}</small></div>`).join('');
+ const w=CH[0];
+ let onnow=`<div class="ch wide ${focus==='watch'?'f':''}"><div class="art"><div class="dotbg"></div><div class="wt"><div class="m d">Watching · ${w[0]} ${w[1]}</div><div class="d tt">${w[2]}</div></div><div class="pb"><b style="width:${w[3]}%"></b></div></div><div class="name">${w[2]}</div><div class="sub">${w[0]} ${w[1]} · 34 min left</div></div>`;
+ onnow+=CH.slice(1).map(c=>`<div class="ch ${focus==='ch'+c[0]?'f':''}"><div class="art" style="--cc:${c[4]}"><div class="dotbg"></div><span class="num d">${c[0]}</span><div class="pb"><b style="width:${c[3]}%"></b></div></div><div class="name">${c[2]}</div><div class="sub">${c[0]} ${c[1]}</div></div>`).join('');
+ onnow+=`<div class="ch ${focus==='guide'?'f':''}"><div class="art" style="--bg:#141414"><span class="gi">${ic('calendar')}</span></div><div class="name">Guide</div><div class="sub">Every channel</div></div>`;
+ const apps=['youtube','netflix','prime','iplayer','itvx','disney','spotify','photos','browser','all'];
+ const games=['snake','blocks','g2048','pong'];
+ let low='';apps.forEach((k,i)=>low+=tile(k,focus===k?'f':'',`grid-column:${i%5+1};grid-row:${Math.floor(i/5)+2}`));
+ games.forEach((k,i)=>low+=tile(k,focus===k?'f':'',`grid-column:${i%2+6};grid-row:${Math.floor(i/2)+2}`));
+ return `<canvas class="dots" data-hz></canvas>${rail('home',focus&&focus.startsWith('r:')?focus.slice(2):null,focus&&focus.startsWith('r:'))}
+ <div class="hb">${topbar()}
+  <div class="sech m d" style="top:6.4rem">Sources</div><div class="chips abs" style="top:8.4rem;left:0">${src}</div>
+  <div class="sech m d" style="top:13.4rem">On now</div><div class="g7 abs" style="top:15.8rem">${onnow}</div>
+  <div class="g7 abs" style="top:30rem"><div class="m d" style="grid-column:1/6;grid-row:1">Apps</div><div class="m d" style="grid-column:6/8;grid-row:1">Games</div>${low}</div>
+ </div>`}
 const S={};
 S.home=()=>home('watch');
+S.homerail=()=>home('r:search');
+S.homefocus=()=>home('netflix');
 S.homeburg=()=>home('disney');
-S.quick=()=>home(null)+`<div class="scrim"></div><div class="qs"><h2 class="d" style="font-size:2.8rem">Quick settings</h2>
+S.quick=()=>home(null)+`<div class="scrim"></div><div class="qs"><h2 class="d" style="font-size:2.2rem">Quick settings</h2>
  ${pickrow('Picture mode','Cinema Night')}${slrow('Backlight',78,true)}${pickrow('Sound mode','Theatre')}${slrow('Volume',32,false)}${swrow('Night mode','Keeps loud scenes down',false)}${pickrow('Sleep timer','Off')}
  <div class="rule"></div><div class="fl gap1"><div class="btn">${ic('image')}More picture</div><div class="btn">${ic('volume')}More sound</div></div></div>`;
 
 const MODES=['Standard','Cinema Day','Cinema Night','Dynamic','Sports','Game','Filmmaker','PC'];
-const PICG=[['Basic',6],['Colour',4],['Detail',4],['Motion',3],['HDR',4],['White balance',7],['Advanced',6]];
+const PICG=[['Basic',6],['Colour',4],['Detail',4],['Motion',3],['HDR',4],['White balance',7],['Advanced',6],['More from your TV',5]];
 S.picture=()=>head('Picture',`<div class="btn">${ic('layers')}Looks</div><div class="btn">Reset picture</div>`)+
  `<div class="fl abs" style="left:5.6rem;top:11.6rem;gap:.8rem">${MODES.map(m=>pill(m,m==='Cinema Night')).join('')}</div>
  <div class="abs" style="left:5.6rem;top:17.8rem;width:21rem">${grp(PICG,0)}</div>
@@ -83,6 +93,72 @@ S.sound=()=>{const eq=[['120 Hz',2],['500 Hz',0],['1.5 kHz',-1],['5 kHz',3],['10
   ${help('5 kHz','Voices and sharp sounds. Raise it if speech is hard to follow.','Now +3 · Flat 0')}</div>`+
  status('Read from your TV at 20:51 · 22 settings. Changes go straight to it.')};
 
+
+const SET=['Picture','Sound','Home screen','Look and sounds','Screen saver','People','Inputs','Network','System'];
+S.settings=()=>`${rail('gear')}<div class="hb"><div class="topbar"><div class="brand"><span class="d" style="font-size:2.6rem">Settings</span></div><div class="right"><div class="clock">20:44</div></div></div>
+ <div class="abs" style="left:0;top:8rem;width:24rem">${SET.map((x,i)=>`<div class="grp ${i===3?'f':''}">${x}<small>${i<2?'':''}</small>${ic('chevron')}</div>`).join('')}</div>
+ <div class="abs" style="left:28rem;top:8rem;width:33rem"><div class="crumb2">Look and sounds</div>
+  ${subh('Accent')}<div class="fl" style="gap:.8rem;padding:0 1.3rem 1rem"><div class="pill sel">${ic('check')}Green</div><div class="pill" data-accent="burgundy">Burgundy</div><div class="pill">Pick for each person</div></div>
+  ${pickrow('Background','Waves',false)}${pickrow('Home rows','Sources, On now, Apps',false)}${pickrow('System sounds','Soft',false)}${slrow('Sound level',30,false,30)}${swrow('Calm motion','Fewer moving parts',false)}${swrow('Burn-in guard','Moves the clock and dims still bars',true)}</div>
+ <div class="abs" style="left:64rem;top:8rem;width:32rem"><div class="help"><h4>Accent</h4><p>Colours the focus plate, the rail bar and ticks. Apps keep their own colours.</p><div class="meta">Phoenix: Green</div></div></div>
+ ${status('Saved on the TV · each person has their own')}</div>`;
+S.picture3=()=>head('Picture',`<div class="btn">${ic('layers')}Looks</div><div class="btn">Reset picture</div>`)+
+ `<div class="fl abs" style="left:5.6rem;top:11.6rem;gap:.8rem">${MODES.map(m=>pill(m,m==='Cinema Night')).join('')}</div>
+ <div class="abs" style="left:5.6rem;top:17.8rem;width:21rem">${grp(PICG,7)}</div>
+ <div class="abs" style="left:29.6rem;top:17.8rem;width:46rem">${subh('Listed by your TV')}<div style="height:.8rem"></div>${pickrow('Local dimming','High',true)}${pickrow('Noise reduction','Low')}${pickrow('Motion smoothing','Off')}${swrow('Game mode','Faster response',false)}${slrow('Smoothness',30,false,3)}</div>
+ <div class="abs" style="left:79.4rem;top:17.8rem;width:26.1rem">${help('Local dimming','Dims the dark parts of the picture on their own. Only your TV can say what each option does, so the names are the TV\'s.','Now High · from your TV')}</div>`+
+ status('These came from your TV, not from PMC TV. Anything it lists shows up here.');
+S.yourtv=()=>{const r=[['Picture settings','34 found','ok'],['Sound settings','22 found','ok'],['Volume and mute','Works','ok'],['Switch input','Works','ok'],['Remote keys','Works','ok'],['Open apps on the TV','Not tested','no'],['Channel list','Not shared','bad'],['Power and rest','Works','ok']];
+ return `${rail('gear')}<div class="hb"><div class="topbar"><div class="brand"><span class="d" style="font-size:2.6rem">Your TV</span></div><div class="right"><div class="clock">20:44</div></div></div>
+ <div class="abs" style="left:0;top:8rem;width:54rem">${r.map(x=>`<div class="kv2"><span>${x[0]}</span><span class="st ${x[2]}">${x[2]==='ok'?ic('check'):''}${x[1]}</span></div>`).join('')}
+  <div class="fl gap1" style="margin-top:2rem"><div class="btn p f">${ic('refresh')}Check again</div><div class="btn">Open the TV's menu</div></div></div>
+ <div class="abs" style="left:61rem;top:8rem;width:35rem"><div class="help"><h4>Model and firmware</h4><p>Not shared by this TV. PMC TV asks again each time it starts and never guesses.</p><div class="meta">Last checked 20:51 · takes about 6 seconds</div></div>
+  <div class="help" style="margin-top:1.6rem"><h4>Only shown when it works</h4><p>A setting your TV does not share is hidden or says so. It is never faked.</p></div></div>
+ ${status('Checked on the TV itself, not on the web')}</div>`};
+S.plan=()=>{const C=(t,l,s)=>`<div class="card"><h3 class="d">${t}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul><div class="tg">${s}</div></div>`;
+ return `<h1 class="abs d l" style="left:5.6rem;top:2.6rem">Customisation</h1><div class="abs m d" style="right:5.6rem;top:4.2rem">Plan for approval</div>
+ <div class="cards abs" style="left:5.6rem;top:9rem;right:5.6rem">
+ ${C('Picture',['Everything the TV lists','Modes, 11-point white balance, gamma','Per input, saved in Looks'],'From the TV')}
+ ${C('Sound',['Modes, bass, treble, equaliser','Dialogue, night mode, sync delay','Test sound through the TV'],'From the TV')}
+ ${C('Themes and accent',['Coe dark base','Green or burgundy','Per person'],'PMC TV')}
+ ${C('Home layout',['Show, hide and move rows','Pin apps, sources, shortcuts','Per person'],'PMC TV')}
+ ${C('People',['Own accent, pins, browser data','Kids and guest','Who is watching at start'],'PMC TV')}
+ ${C('Screen savers',['Waves, clock, photos, weather','Burn-in safe: always moving','Starts after, then TV off'],'PMC TV')}
+ ${C('System sounds',['Soft, low, short','Off or a level','Move and select sounds'],'PMC TV')}
+ ${C('Looks',['Picture plus sound together','By person, input or time','Use now, or set to switch itself'],'Asking you')}
+ ${C('Inputs',['Rename, hide, reorder','Icon for each device','Ask when something new plugs in'],'PMC TV')}
+ ${C('Accessibility',['Bigger text, higher contrast','Spoken menus, captions style','Calm motion, no flashing'],'PMC TV')}
+ ${C('Power and rest',['Sleep timer, wake time','Rest instead of off','Burn-in guard on every screen'],'Both')}
+ ${C('Updates and backup',['Updates itself, tells you','Backup of people and Looks','Undo the last update'],'PMC TV')}
+ </div>${status('From the TV = read from your TV and changed on it. PMC TV = lives in PMC TV.')}`};
+S.control=()=>{const G=(t,l)=>`<div class="card tall"><h3 class="d">${t}</h3>${l.map(x=>`<div class="kv2"><span>${x[0]}</span><span class="st ${x[1]}">${x[1]==='ok'?'Works now':x[1]==='no'?'Probe at setup':'Later'}</span></div>`).join('')}</div>`;
+ return `<h1 class="abs d l" style="left:5.6rem;top:2.6rem">What it controls</h1><div class="abs m d" style="right:5.6rem;top:4.2rem">Plan for approval</div>
+ <div class="cards3 abs" style="left:5.6rem;top:9rem;right:5.6rem">
+ ${G('Watching',[['Power and rest','ok'],['Volume and mute','ok'],['Switch input','ok'],['Channels and guide','no'],['Subtitles and audio','no'],['Aspect and zoom','no'],['Sleep timer','ok']])}
+ ${G('The TV itself',[['Picture settings','no'],['Sound settings','no'],['Energy and eco','no'],['HDMI link (CEC)','no'],['Open the TV\'s menu','ok'],['Timers and wake','no'],['Parental lock','no']])}
+ ${G('PMC TV',[['Apps and App Store','ok'],['Browser','ok'],['Games','ok'],['People and quick switch','ok'],['Phone as remote','ok'],['Screen savers','ok'],['Update itself','ok']])}</div>
+ <div class="ask abs" style="left:5.6rem;right:5.6rem;bottom:6rem"><div><b class="d">Default accent</b><div class="fl" style="gap:.6rem;margin-top:.8rem"><div class="pill sel">${ic('check')}Green</div><div class="pill">Burgundy</div><div class="pill">Each person picks</div></div></div>
+  <div><b class="d">Looks</b><div class="fl" style="gap:.6rem;margin-top:.8rem"><div class="pill sel">${ic('check')}Yes, add them</div><div class="pill">Not now</div></div></div>
+  <div class="cap2">Probe at setup: the TV answers or it does not. If it does not, that row says so in plain words.</div></div>`};
+
+const MENU=[['home','Home'],['search','Search'],['apps','Apps'],['gamepad','Games'],['gear','Settings']];
+S.roku=()=>{const inp=[['livetv','TV','Watching'],['gamepad','PlayStation','HDMI 1'],['stick','Fire Stick','HDMI 2'],['link','HDMI 3','No signal']];
+ const ap=['youtube','netflix','prime','iplayer','itvx','disney','spotify','all'];
+ return `<canvas class="dots" data-hz></canvas><div class="rk-menu"><div class="brand" style="padding:2.2rem 0 0 2.4rem"><img src="logos/pmc-mark-white.svg" alt="PMC" style="height:2rem"><span class="d" style="font-size:2.2rem">TV</span></div>
+  <div class="rk-list">${MENU.map((m,i)=>`<div class="rk ${i===0?'cur':''} ${i===0?'f':''}">${m[1]}</div>`).join('')}</div>
+  <div class="rk-foot"><span class="av sm">P</span><span>Phoenix</span><span style="margin-left:auto">20:44</span></div></div>
+  <div class="rk-body"><div class="sech m d" style="position:static;margin-bottom:1rem">Inputs</div><div class="rk-g">${inp.map((s,i)=>`<div class="inp ${i===0?'sel':''} ${s[1]==='HDMI 3'?'off':''}"><span class="ii">${ic(s[0])}</span><div class="nn">${s[1]}</div><div class="ss">${s[2]}</div></div>`).join('')}</div>
+  <div class="sech m d" style="position:static;margin:2.4rem 0 1rem">Apps</div><div class="rk-g">${ap.map(k=>tile(k)).join('')}</div></div>
+  <div class="rk-note">Roku-style: always-open list on the left, tiles on the right. Press right to leave the list.</div>`};
+S.webos=()=>{const bar=['livetv','gamepad','stick','youtube','netflix','prime','iplayer','disney','spotify','apps'];
+ const meta={livetv:['TV','#1F5D43','livetv'],gamepad:['PlayStation','#2a2a2a','gamepad'],stick:['Fire Stick','#2a2a2a','stick'],youtube:['YouTube','#FF0000'],netflix:['Netflix','#000'],prime:['Prime Video','#00050D'],iplayer:['BBC iPlayer','#000'],disney:['Disney+','#113CCF'],spotify:['Spotify','#1DB954'],apps:['All apps','#242424','apps']};
+ const card=(k,i)=>{const m=meta[k],a=APPS[k];const inner=a&&a.f?`<img src="logos/${a.f}" alt="">`:ic(m[2]);return `<div class="lc ${i===0?'f':''}" style="--bg:${m[1]}"><div class="la">${inner}</div><div class="ln">${m[0]}</div></div>`};
+ return `<canvas class="dots" data-hz></canvas><div class="wo-top"><div class="brand"><img src="logos/pmc-mark-white.svg" alt="PMC" style="height:2rem"><span class="d" style="font-size:2.2rem">TV</span></div><div class="right" style="display:flex;align-items:center;gap:.6rem"><div class="ib">${ic('search')}</div><div class="ib">${ic('gear')}</div><span class="av" style="margin:0 1rem">P</span><div class="clock">20:44</div></div></div>
+  <div class="wo-mid"><div class="wo-hero"><div class="dotbg2"></div><div class="wt"><div class="m d" style="color:var(--w);opacity:.85">Watching · 1 BBC One</div><div class="d" style="font-size:3.6rem;margin-top:.8rem">The Apprentice</div><div style="margin-top:.8rem;font-size:1.3rem">20:00 – 21:00 · 34 min left</div></div><div class="pbb"><b></b></div></div>
+   <div class="wo-side"><div class="m d" style="margin-bottom:1rem">On now</div>${CH.slice(1,4).map(c=>`<div class="ws"><span class="d wn" style="background:${c[4]}">${c[0]}</span><div><div style="font-size:1.3rem">${c[2]}</div><div class="dim" style="font-size:1.2rem">${c[1]}</div></div></div>`).join('')}</div></div>
+  <div class="wo-bar"><div class="wo-in">${bar.map(card).join('')}</div></div>
+  <div class="wo-note">webOS-style: the launcher runs along the bottom and the focused card rises. Press up for what is on.</div>`};
+
 S.looks=()=>{const rows=[['Dad','When Dad signs in',1],['PlayStation','When you switch to PlayStation',0],['Late night','After 22:00',0],['Everyday','When nothing else applies',0]];
  const kv=[['Picture mode','Cinema Night'],['Backlight','70'],['Contrast','85'],['Colour','52'],['Colour temperature','Warm 2'],['Sound mode','Speech'],['Dialogue clarity','High'],['Auto volume','On']];
  return head('Looks',`<div class="btn p">${ic('plus')}Save the TV as a Look</div>`)+
@@ -104,14 +180,14 @@ S.foundations=()=>{const G=(t,list)=>`<div class="swg"><h3>${t}</h3><div class="
   ${G('Highlight and warnings',[['#B49A57','Gold'],['#E58B7A','Danger'],['#A33A2B','Danger fill']])}
 </div>
  <div class="sheet abs" style="left:62rem;top:9.4rem;width:43.5rem"><h3 style="color:var(--w);font-size:1.7rem">Type</h3>
-  <div class="tsamp"><div class="d" style="font-size:4.4rem">Bake off</div><div class="meta">Display XL · PMC Header · 4.4rem · hero titles</div></div>
-  <div class="tsamp"><div class="d" style="font-size:3.4rem">Picture</div><div class="meta">Display L · 3.4rem · page titles</div></div>
-  <div class="tsamp"><div class="d" style="font-size:1.5rem;letter-spacing:.08em;color:var(--dim)">Games and shortcuts</div><div class="meta">Label · 1.5rem · row headings, dim</div></div>
-  <div class="tsamp"><div class="d" style="font-size:1.9rem">+62</div><div class="meta">Value · 1.9rem · numbers beside sliders</div></div>
-  <div class="tsamp"><div style="font-size:1.4rem">Brightness</div><div class="meta">Body · PMC Font · 1.4rem · settings and names</div></div>
+  <div class="tsamp"><div class="d" style="font-size:3.6rem">Bake off</div><div class="meta">Display XL · PMC Header · 3.6rem · hero titles</div></div>
+  <div class="tsamp"><div class="d" style="font-size:2.8rem">Picture</div><div class="meta">Display L · 2.8rem · page titles</div></div>
+  <div class="tsamp"><div class="d" style="font-size:1.3rem;letter-spacing:.08em;color:var(--dim)">Games and shortcuts</div><div class="meta">Label · 1.3rem · row headings, dim</div></div>
+  <div class="tsamp"><div class="d" style="font-size:1.6rem">+62</div><div class="meta">Value · 1.6rem · numbers beside sliders</div></div>
+  <div class="tsamp"><div style="font-size:1.3rem">Brightness</div><div class="meta">Body · PMC Font · 1.3rem · settings and names</div></div>
   <div class="tsamp"><div style="font-size:1.2rem;color:var(--dim)">Darkest bar just visible</div><div class="meta">Hint · 1.2rem · the smallest anything gets</div></div>
-  <div class="cap" style="margin-top:2.4rem;color:var(--w);max-width:40rem">Colours are Coe's dark theme, plus burgundy. The screen stays true black for the OLED. Each profile picks green or burgundy.</div></div>
- <div class="rules"><div><b>Square corners</b>Every edge is hard. Nothing is rounded.</div><div><b>No blur</b>Depth is a hard plate. Light is dots.</div><div><b>Focus lifts</b>The item lifts and leaves a coloured plate.</div><div><b>One screen</b>Home never scrolls.</div><div><b>Words, not colour</b>Status is always a word or a tick.</div><div><b>Big enough</b>Nothing smaller than 1.2rem.</div></div>`};
+  </div>
+ <div class="rules"><div><b>Square corners</b>Every edge is hard. Nothing is rounded.</div><div><b>No blur</b>Depth is a hard plate. Light is dots.</div><div><b>Focus lifts</b>The item lifts and leaves a coloured plate.</div><div><b>One screen</b>Home never scrolls.</div><div><b>Words first</b>Status is always a word or a tick.</div><div><b>Big enough</b>Nothing smaller than 1.2rem.</div><div><b>Alive</b>Waves drift and take the colour of what is focused.</div></div>`};
 
 S.light=()=>`<h1 class="abs d l" style="left:5.6rem;top:2.6rem">Light and focus</h1><div class="abs m d" style="right:5.6rem;top:4.2rem">Draft for approval · motion</div>
  <div class="sheet abs" style="left:5.6rem;top:9.4rem;width:48rem"><h3>Tile: rest, focus, pressed</h3>
@@ -148,9 +224,9 @@ S.controls=()=>`<h1 class="abs d l" style="left:5.6rem;top:2.6rem">Controls</h1>
   <h3 style="margin-top:2.6rem">Saved message</h3><div class="toast">${ic('check')}Saved on the TV</div></div>`;
 
 function show(name){const el=document.getElementById('s-'+name);document.querySelectorAll('.screen').forEach(e=>e.classList.remove('on'));el.classList.add('on');
- document.body.dataset.accent=name==='homeburg'?'burgundy':'';
+ document.body.dataset.accent=(name==='homeburg')?'burgundy':'';
  if(!el.dataset.built){el.innerHTML=S[name]();el.dataset.built=1}
- const hz=el.querySelector('[data-hz]');if(hz)horizon(hz,shade(css('--g1'),-.12));
+ const hz=el.querySelector('[data-hz]');if(hz)horizon(hz,name==='homefocus'?shade('#E50914',-.4):shade(css('--g1'),-.12));
  const a=el.querySelector('[data-art]');if(a)art(a,shade(css('--g2'),-.5));
  el.querySelectorAll('[data-demo]').forEach(cv=>{const k=cv.dataset.demo;if(k==='horizon')horizon(cv,shade(css('--g1'),-.12));if(k==='art')art(cv,shade(css('--g2'),-.5));
   if(k==='halo'){halo(cv,{l:cv.clientWidth/2-cv.clientWidth*.2,r:cv.clientWidth/2+cv.clientWidth*.2,t:cv.clientHeight*.28,b:cv.clientHeight*.72},'#E50914')}
