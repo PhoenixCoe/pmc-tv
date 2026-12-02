@@ -50,51 +50,64 @@
     const spr = document.createElement('canvas'); spr.width = 360; spr.height = 150;
     { const c = spr.getContext('2d'); [[110, 90, 62], [180, 70, 74], [250, 88, 60], [150, 100, 52], [215, 104, 50]].forEach(([x, y, r]) => { const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2); }); }
     let kind = 'clear', night = false, top = rgb('#2C7BD3'), bot = rgb('#8FC8F2'), tt = top.slice(), tb = bot.slice();
-    let seeded = false, clouds = [], drops = [], flakes = [], stars = [], flash = 0, nextFlash = 0, raf = 0, last = 0, on = true;
+    // everything is made once and fades in or out, so changing the weather is a slow blend and never a jump
+    let seeded = false, flash = 0, nextFlash = 0, raf = 0, last = 0, on = true;
+    const clouds = Array.from({ length: 11 }, () => ({ x: rnd(-200, W), y: rnd(-10, 240), s: rnd(.8, 1.9), v: rnd(.08, .28), k: rnd(.55, 1), l: 0, t: 0 }));
+    const drops = Array.from({ length: 230 }, () => ({ x: rnd(0, W + 80), y: rnd(0, H), l: rnd(10, 22), v: rnd(11, 19) }));
+    const flakes = Array.from({ length: 130 }, () => ({ x: rnd(0, W), y: rnd(0, H), r: rnd(1, 3.2), v: rnd(.6, 1.8), p: rnd(0, 6.3) }));
+    const stars = Array.from({ length: 110 }, () => ({ x: rnd(0, W), y: rnd(0, H * .7), r: rnd(.6, 1.6), p: rnd(0, 6.3), a: rnd(.3, 1) }));
+    const lv = { rain: 0, snow: 0, star: 0, sun: 0, moon: 0, cloud: 0 }, tg = { rain: 0, snow: 0, star: 0, sun: 0, moon: 0, cloud: 0 };
+    let nRain = 0, nSnow = 0, tRain = 0, tSnow = 0, cloudA = .5, tCloudA = .5;
     const reduce = () => document.body.classList.contains('reduce');
-    function seed() {
+    function retarget() {
       const dark = kind === 'rain' || kind === 'drizzle' || kind === 'storm';
       const nc = { clear: 0, partly: 5, cloud: 9, fog: 8, drizzle: 9, rain: 10, snow: 7, storm: 11 }[kind] || 0;
-      clouds = Array.from({ length: nc }, () => ({ x: rnd(-200, W), y: rnd(-10, kind === 'fog' ? H - 150 : 240), s: rnd(.8, 1.9), v: rnd(.08, .28), a: kind === 'fog' ? rnd(.1, .22) : dark ? rnd(.22, .4) : night ? rnd(.1, .22) : rnd(.35, .7) }));
-      const nd = { drizzle: 70, rain: 150, storm: 230 }[kind] || 0;
-      drops = Array.from({ length: nd }, () => ({ x: rnd(0, W + 80), y: rnd(0, H), l: rnd(10, 22), v: rnd(11, 19) * (kind === 'drizzle' ? .6 : 1) }));
-      flakes = Array.from({ length: kind === 'snow' ? 130 : 0 }, () => ({ x: rnd(0, W), y: rnd(0, H), r: rnd(1, 3.2), v: rnd(.6, 1.8), p: rnd(0, 6.3) }));
-      stars = Array.from({ length: night && (kind === 'clear' || kind === 'partly' || kind === 'cloud') ? 110 : 0 }, () => ({ x: rnd(0, W), y: rnd(0, H * .7), r: rnd(.6, 1.6), p: rnd(0, 6.3), a: rnd(.3, 1) }));
+      clouds.forEach((c, i) => { c.t = i < nc ? 1 : 0; });
+      tCloudA = kind === 'fog' ? .2 : dark ? .34 : night ? .18 : .55;
+      tRain = { drizzle: 70, rain: 150, storm: 230 }[kind] || 0; tSnow = kind === 'snow' ? 130 : 0;
+      tg.star = night && (kind === 'clear' || kind === 'partly' || kind === 'cloud') ? 1 : 0;
+      tg.sun = !night && (kind === 'clear' || kind === 'partly') ? 1 : 0;
+      tg.moon = night && (kind === 'clear' || kind === 'partly') ? 1 : 0;
       nextFlash = performance.now() + rnd(2500, 6000);
     }
+    const ease = (a, b, k) => a + (b - a) * k;
     function frame(t) {
       raf = 0;
-      // colours ease toward the target
-      for (let i = 0; i < 3; i++) { top[i] += (tt[i] - top[i]) * .09; bot[i] += (tb[i] - bot[i]) * .09; }
+      // colours and every layer ease toward where they should be
+      for (let i = 0; i < 3; i++) { top[i] += (tt[i] - top[i]) * .06; bot[i] += (tb[i] - bot[i]) * .06; }
+      for (const k of ['star', 'sun', 'moon']) lv[k] = ease(lv[k], tg[k], .05);
+      nRain = ease(nRain, tRain, .05); nSnow = ease(nSnow, tSnow, .05); cloudA = ease(cloudA, tCloudA, .05);
       const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgb(' + top.map(Math.round) + ')'); gr.addColorStop(1, 'rgb(' + bot.map(Math.round) + ')');
       g.fillStyle = gr; g.fillRect(0, 0, W, H);
       const sec = t / 1000;
-      if (!night && (kind === 'clear' || kind === 'partly')) {      // sun
+      if (lv.sun > .01) {      // sun
         const r = 230 + Math.sin(sec * .6) * 14, sg = g.createRadialGradient(W * .78, H * .16, 0, W * .78, H * .16, r);
-        sg.addColorStop(0, 'rgba(255,246,200,.95)'); sg.addColorStop(.12, 'rgba(255,238,170,.75)'); sg.addColorStop(1, 'rgba(255,230,150,0)'); g.fillStyle = sg; g.fillRect(0, 0, W, H);
+        g.globalAlpha = lv.sun; sg.addColorStop(0, 'rgba(255,246,200,.95)'); sg.addColorStop(.12, 'rgba(255,238,170,.75)'); sg.addColorStop(1, 'rgba(255,230,150,0)'); g.fillStyle = sg; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
       }
-      if (night && (kind === 'clear' || kind === 'partly')) {        // moon
-        const mg = g.createRadialGradient(W * .78, H * .17, 0, W * .78, H * .17, 130); mg.addColorStop(0, 'rgba(235,240,255,.35)'); mg.addColorStop(1, 'rgba(235,240,255,0)'); g.fillStyle = mg; g.fillRect(0, 0, W, H);
+      if (lv.moon > .01) {     // moon
+        g.globalAlpha = lv.moon; const mg = g.createRadialGradient(W * .78, H * .17, 0, W * .78, H * .17, 130); mg.addColorStop(0, 'rgba(235,240,255,.35)'); mg.addColorStop(1, 'rgba(235,240,255,0)'); g.fillStyle = mg; g.fillRect(0, 0, W, H);
         g.fillStyle = 'rgba(244,246,255,.96)'; g.beginPath(); g.arc(W * .78, H * .17, 26, 0, 6.3); g.fill();
-        g.fillStyle = 'rgb(' + top.map(Math.round) + ')'; g.beginPath(); g.arc(W * .78 + 11, H * .17 - 5, 23, 0, 6.3); g.fill();
+        g.fillStyle = 'rgb(' + top.map(Math.round) + ')'; g.beginPath(); g.arc(W * .78 + 11, H * .17 - 5, 23, 0, 6.3); g.fill(); g.globalAlpha = 1;
       }
-      stars.forEach(s => { g.fillStyle = 'rgba(255,255,255,' + (s.a * (.55 + .45 * Math.sin(sec * 1.4 + s.p))).toFixed(2) + ')'; g.fillRect(s.x, s.y, s.r, s.r); });
-      clouds.forEach(c => { c.x += c.v * (reduce() ? 0 : 1); if (c.x > W + 40) c.x = -360 * c.s; g.globalAlpha = c.a; g.drawImage(spr, c.x, c.y, 360 * c.s, 150 * c.s); });
+      if (lv.star > .01) stars.forEach(s => { g.fillStyle = 'rgba(255,255,255,' + (lv.star * s.a * (.55 + .45 * Math.sin(sec * 1.4 + s.p))).toFixed(2) + ')'; g.fillRect(s.x, s.y, s.r, s.r); });
+      clouds.forEach(c => { c.l = ease(c.l, c.t, .04); if (c.l < .01) return; c.x += c.v * (reduce() ? 0 : 1); if (c.x > W + 40) c.x = -360 * c.s; g.globalAlpha = cloudA * c.k * c.l; g.drawImage(spr, c.x, c.y, 360 * c.s, 150 * c.s); });
       g.globalAlpha = 1;
-      if (drops.length) { g.strokeStyle = 'rgba(210,225,245,.55)'; g.lineWidth = 1.2; g.beginPath(); drops.forEach(d => { g.moveTo(d.x, d.y); g.lineTo(d.x - d.l * .22, d.y + d.l); d.y += d.v; d.x -= d.v * .22; if (d.y > H) { d.y = -20; d.x = rnd(0, W + 80); } }); g.stroke(); }
-      if (flakes.length) { g.fillStyle = 'rgba(255,255,255,.9)'; flakes.forEach(f => { f.y += f.v; f.x += Math.sin(sec + f.p) * .5; if (f.y > H) { f.y = -6; f.x = rnd(0, W); } g.beginPath(); g.arc(f.x, f.y, f.r, 0, 6.3); g.fill(); }); }
+      const dn = Math.round(nRain);
+      if (dn > 1) { g.strokeStyle = 'rgba(210,225,245,' + (.55 * Math.min(1, nRain / 40)).toFixed(2) + ')'; g.lineWidth = 1.2; g.beginPath(); const sp = kind === 'drizzle' ? .6 : 1; for (let i = 0; i < dn; i++) { const d = drops[i]; g.moveTo(d.x, d.y); g.lineTo(d.x - d.l * .22, d.y + d.l); d.y += d.v * sp; d.x -= d.v * sp * .22; if (d.y > H) { d.y = -20; d.x = rnd(0, W + 80); } } g.stroke(); }
+      const sn = Math.round(nSnow);
+      if (sn > 1) { g.fillStyle = 'rgba(255,255,255,' + (.9 * Math.min(1, nSnow / 40)).toFixed(2) + ')'; for (let i = 0; i < sn; i++) { const f = flakes[i]; f.y += f.v; f.x += Math.sin(sec + f.p) * .5; if (f.y > H) { f.y = -6; f.x = rnd(0, W); } g.beginPath(); g.arc(f.x, f.y, f.r, 0, 6.3); g.fill(); } }
       if (kind === 'storm') { if (t > nextFlash) { flash = 1; nextFlash = t + rnd(3500, 9000); } if (flash > .02) { g.fillStyle = 'rgba(235,235,255,' + (flash * .4).toFixed(2) + ')'; g.fillRect(0, 0, W, H); flash *= .86; } }
       schedule();
     }
     function schedule() {
       if (!on || raf) return;
-      const settled = [0, 1, 2].every(i => Math.abs(top[i] - tt[i]) < .6 && Math.abs(bot[i] - tb[i]) < .6);
+      const settled = [0, 1, 2].every(i => Math.abs(top[i] - tt[i]) < .6 && Math.abs(bot[i] - tb[i]) < .6) && Math.abs(nRain - tRain) < 1 && Math.abs(nSnow - tSnow) < 1;
       if (reduce() && settled) return;   // reduced motion: one still picture
       raf = requestAnimationFrame(t => { if (t - last > 33) { last = t; frame(t); } else { raf = 0; schedule(); } });
     }
     return {
       el: cv,
-      set(k, n) { if (seeded && k === kind && !!n === night) return; seeded = true; kind = k; night = !!n; const c = SKY[k] || SKY.cloud, p = c[n ? 1 : 0]; tt = rgb(p[0]); tb = rgb(p[1]); seed(); schedule(); },
+      set(k, n) { if (seeded && k === kind && !!n === night) return; seeded = true; kind = k; night = !!n; const c = SKY[k] || SKY.cloud, p = c[n ? 1 : 0]; tt = rgb(p[0]); tb = rgb(p[1]); retarget(); schedule(); },
       stop() { on = false; if (raf) cancelAnimationFrame(raf); raf = 0; },
     };
   }
@@ -113,6 +126,7 @@
 
     function preview(v) {
       sky.set(v.kind, v.night);
+      if (when.textContent !== v.when || big.textContent !== v.temp) { hero.classList.remove('sw'); void hero.offsetWidth; hero.classList.add('sw'); }
       when.textContent = v.when; big.textContent = v.temp; cond.textContent = v.label; ic.innerHTML = PMC.icon(v.icon);
       line.textContent = [v.l1, v.l2].filter(Boolean).join('   ·   ');
     }
@@ -174,6 +188,7 @@
         const v = { kind: di.kind, night: false, icon: di.icon, temp: deg(dl.temperature_2m_max[i]), label: di.label, when: full, l1: 'Low ' + deg(dl.temperature_2m_min[i]), l2: pop >= 20 ? pop + '% chance of rain' : '' };
         days.appendChild(tile('d' + i, name, v, 'Low ' + deg(dl.temperature_2m_min[i]), () => preview(i === 0 ? now : v)));
       });
+      [hours, days].forEach(r => Array.prototype.forEach.call(r.children, (c, i) => c.style.setProperty('--n', i)));
       PMC.focus.set(first, { quiet: true, instant: true });
     }
     load();
