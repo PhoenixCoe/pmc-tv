@@ -315,3 +315,51 @@ button{all:unset;box-sizing:border-box}
 .dt.f,.dt{box-shadow:none}
 .dt .la2 img{height:3rem;max-width:6rem}
 .dt .la2 img[src$=".png"]{height:auto;max-height:3rem;max-width:6rem}
+
+/* webOS-style, studied from the real thing: tall slanted strips straight on the picture, no bar behind */
+.wb-bg{position:absolute;inset:0;background:var(--g2)}
+.wb-live{position:absolute;left:23rem;top:3.4rem;font-size:3.4rem;letter-spacing:.02em;z-index:2}
+.wb-left{position:absolute;left:0;top:0;width:21rem;height:82rem;background:#101010;clip-path:polygon(0 0,100% 0,calc(100% - 7rem) 100%,0 100%);z-index:2}
+.wb-me{position:absolute;left:3rem;bottom:6rem}.wb-me .av{margin:0;width:5.6rem;height:5.6rem;font-size:2.8rem}
+.wb-title{position:absolute;left:25rem;bottom:34rem;z-index:2;width:50rem}
+.wb-pb{height:.5rem;background:rgba(0,0,0,.4);margin-top:1.6rem}.wb-pb b{display:block;width:62%;height:100%;background:var(--w)}
+.wb-banner{position:absolute;right:0;top:0;width:54rem;height:10rem;background:#000;clip-path:polygon(5rem 0,100% 0,100% 100%,0 100%);display:flex;align-items:center;justify-content:space-between;padding:0 4rem 0 11rem;z-index:3}
+.wb-r{display:flex;align-items:center;gap:.4rem}.wb-r .clock{margin:0 0 0 1.2rem;width:auto}
+.wo-bar.wb{position:absolute;left:0;right:0;bottom:0;height:36rem;background:transparent;border:0;overflow:hidden;z-index:4}
+.wo-in.wbx{position:absolute;left:0;right:0;bottom:0;top:auto;height:31rem;padding:0;display:flex;align-items:flex-end}
+.wbx .dt{--s:4.6rem;--u2:7.6rem;width:calc(var(--u2) * var(--u) + var(--s));height:27rem;margin-left:calc(-1 * var(--s) + .22rem);flex:none}
+.wbx .dt:first-child{margin-left:0}
+.wbx .dt:first-child .fc{clip-path:polygon(0 0,100% 0,calc(100% - var(--s)) 100%,0 100%)}
+.wbx .dt .fc{overflow:hidden}
+.wbx .dt .in{gap:1.1rem;padding-top:1rem}
+.wbx .dt .la2{height:5.2rem}
+.wbx .dt .la2 img{height:auto;max-height:3.2rem;max-width:6.2rem}
+.wbx .dt .la2 img[src$=".svg"]{height:3.4rem;width:auto}
+.wbx .dt .la2 .ic{width:3.4rem;height:3.4rem}
+.wbx .dt .ln2{width:6.8rem;text-align:center;white-space:normal;line-height:1.2;font-size:1.2rem}
+.wbx .dt .ln2 small{display:block;font-size:1.1rem;opacity:.8}
+.wbx .dt:first-child .in{padding-left:0}
+.wbx .dt.f{height:30rem;transform:none;z-index:2}
+.wbx .dt.f .fc::before{clip-path:polygon(calc(var(--s) + .24rem) .2rem,calc(100% - .2rem) .2rem,calc(100% - var(--s) - .24rem) 100%,.2rem 100%)}
+.wbx .dt.f:first-child .fc::before{clip-path:polygon(.2rem .2rem,calc(100% - .2rem) .2rem,calc(100% - var(--s) - .24rem) 100%,.2rem 100%)}
+.wb .dh{z-index:1;height:100%}
+/* webOS-style at the real proportions: rail is ~28% of the screen height */
+.wb-left{height:45rem;width:20rem;clip-path:polygon(0 0,100% 0,calc(100% - 8rem) 100%,0 100%)}
+.wb-me{bottom:4rem;left:3rem}
+.wb-title{bottom:24rem}
+.wo-bar.wb{height:22rem}
+.wo-in.wbx{height:19.6rem}
+.wbx .dt{--s:2.9rem;height:17.5rem}
+.wbx .dt.f{height:19.6rem}
+.wbx .dt .in{gap:.9rem;padding-top:.4rem}
+.wbx .dt .la2{height:4rem}
+.wbx .dt .la2 .ic{width:3rem;height:3rem}
+.wbx .dt .la2 img{max-height:2.8rem;max-width:5.8rem}
+.wbx .dt .la2 img[src$=".svg"]{height:3rem}
+.wbx .dt{margin-left:-2.68rem}
+.wbx .dt:first-child{margin-left:0}
+.wb-left{background:var(--tint)}
+.wo-in.wbx{column-gap:0;gap:0}
+.wb .dh{z-index:0}.wo-in.wbx{z-index:1}
+.wbx .dt .la2 img{max-width:5.2rem}
+.wb-me{bottom:8rem}
