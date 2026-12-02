@@ -363,3 +363,17 @@ button{all:unset;box-sizing:border-box}
 .wb .dh{z-index:0}.wo-in.wbx{z-index:1}
 .wbx .dt .la2 img{max-width:5.2rem}
 .wb-me{bottom:8rem}
+
+/* one angle everywhere: rise 6, run 1 (the strips' own slant, 2.9rem over 17.5rem) */
+.wb-left{width:15rem;height:45rem;clip-path:polygon(0 0,100% 0,calc(100% - 7.47rem) 100%,0 100%);background:var(--tint)}
+.wb-left.open{width:25rem}
+.wb-left .rail{position:absolute;left:0;top:0;bottom:auto;height:45rem;padding:2.2rem 0 2rem 1.4rem;background:transparent;border:0}
+.wb-left .rail.open{background:transparent}
+.wb-left .rail.open .ri{width:14.4rem}
+.wb-banner{height:10rem;clip-path:polygon(1.66rem 0,100% 0,100% 100%,0 100%);padding-left:7rem}
+.wb-banner{width:50rem}
+.wbx .dt{width:calc(7.6rem * var(--u) + 2.9rem)}
+.wbx .dt.f{--s:3.25rem;width:calc(7.6rem * var(--u) + 2.9rem)}
+.wbx .dt .ln2{color:var(--fg)}
+.wbx .dt .la2 .ic{color:var(--fg)}
+.wb-live{left:23rem}

@@ -2,7 +2,7 @@
 <body>
 <script src="icons.js"></script>
 <script>
-['home','homerail','homeburg','homefocus','quick','settings','picture','picture2','picture3','sound','yourtv','unsupported','looks','plan','control','roku','webos','webos2','foundations','light','controls'].forEach(n=>{const d=document.createElement('div');d.id='s-'+n;d.className='screen';document.body.appendChild(d)});
+['home','homerail','homeburg','homefocus','quick','settings','picture','picture2','picture3','sound','yourtv','unsupported','looks','plan','control','roku','webos','webos2','webos3','foundations','light','controls'].forEach(n=>{const d=document.createElement('div');d.id='s-'+n;d.className='screen';document.body.appendChild(d)});
 ICONS.snake='M20 5H9v6h8v7H4M20 5h.1';ICONS.blocks='M5 4h7v7H5zM12 11h7v7h-7z';ICONS.pong='M4 5v9M20 10v9M11 11h2v2h-2z';
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 const L=ic('chevron').replace('class="ic"','class="ic lf"'),R=ic('chevron');
@@ -151,17 +151,18 @@ S.roku=()=>{const inp=[['livetv','TV','Watching'],['gamepad','PlayStation','HDMI
   <div class="rk-body"><div class="sech m d" style="position:static;margin-bottom:1rem">Inputs</div><div class="rk-g">${inp.map((s,i)=>`<div class="inp ${i===0?'sel':''} ${s[1]==='HDMI 3'?'off':''}"><span class="ii">${ic(s[0])}</span><div class="nn">${s[1]}</div><div class="ss">${s[2]}</div></div>`).join('')}</div>
   <div class="sech m d" style="position:static;margin:2.4rem 0 1rem">Apps</div><div class="rk-g">${ap.map(k=>tile(k)).join('')}</div></div>
   <div class="rk-note">Roku-style: always-open list on the left, tiles on the right. Press right to leave the list.</div>`};
-S.webos=(foc=0)=>{
- const T=[['livetv','TV','#1F5D43','#3FA070',2,'Watching'],['gamepad','PlayStation','#2f3a8f','#5a68d6',1],['stick','Fire Stick','#c2571a','#f08a45',1],['youtube','YouTube','#FF0000','#FF3B30',1],['netflix','Netflix','#000','#E50914',1],['prime','Prime Video','#00050D','#00A8E1',1],['iplayer','BBC iPlayer','#000','#F54997',1],['itvx','ITVX','#080808','#C6E52C',1],['disney','Disney+','#113CCF','#4A78F0',1],['spotify','Spotify','#1DB954','#1DB954',1],['games','Games','#B49A57','#D8BE78',1],['browser','Browser','#285493','#3C74C2',1],['apps','All apps','#6b3fa0','#9C78D8',1]];
+S.webos=(foc=0,rf=null,open=false)=>{
+ const T=[['livetv','TV','#1F5D43','#3FA070',2,'Watching'],['gamepad','PlayStation','#2f3a8f','#5a68d6',1],['stick','Fire Stick','#c2571a','#f08a45',1],['youtube','YouTube','#FF0000','#FF3B30',1],['netflix','Netflix','#000','#E50914',1],['prime','Prime Video','#FFFFFF','#00A8E1',1,'','#141414'],['itvx','ITVX','#C6E52C','#C6E52C',1,'','#141414','brightness(0)'],['iplayer','BBC iPlayer','#FFFFFF','#F54997',1,'','#141414','invert(1) hue-rotate(180deg)'],['disney','Disney+','#113CCF','#4A78F0',1],['spotify','Spotify','#1DB954','#1DB954',1],['games','Games','#B49A57','#D8BE78',1],['browser','Browser','#285493','#3C74C2',1],['apps','All apps','#6b3fa0','#9C78D8',1]];
  const icn={livetv:'livetv',gamepad:'gamepad',stick:'stick',games:'dice',browser:'globe',apps:'apps'};
- const card=(t,i)=>{const a=APPS[t[0]];const inner=a&&a.f?`<img src="logos/${a.f}" alt="">`:ic(icn[t[0]]);return `<div class="dt ${i===foc?'f':''}" style="--bg:${t[2]};--plate:${t[3]};--u:${t[4]}"><div class="fc">${t[4]>1?'<div class="dotbg2"></div>':''}<div class="in"><div class="la2">${inner}</div><div class="ln2">${t[1]}${t[5]?`<small>${t[5]}</small>`:''}</div></div></div></div>`};
+ const card=(t,i)=>{const a=APPS[t[0]];const inner=a&&a.f?`<img src="logos/${a.f}" ${t[7]?`style="filter:${t[7]}"`:''} alt="">`:ic(icn[t[0]]);return `<div class="dt ${i===foc?'f':''}" style="--bg:${t[2]};--plate:${t[3]};--u:${t[4]};--fg:${t[6]||'#FBF6EC'}"><div class="fc">${t[4]>1?'<div class="dotbg2"></div>':''}<div class="in"><div class="la2">${inner}</div><div class="ln2">${t[1]}${t[5]?`<small>${t[5]}</small>`:''}</div></div></div></div>`};
  return `<div class="wb-bg"><div class="dotbg2"></div></div>
-  <div class="wb-live d">Live TV</div>
-  <div class="wb-left"><div class="dotbg2" style="opacity:.5"></div><div class="wb-me"><span class="av">P</span><div class="d" style="font-size:1.5rem;margin-top:1rem">Phoenix</div><div class="dim" style="font-size:1.2rem;margin-top:.3rem">Switch</div></div></div>
+  <div class="wb-live d" style="left:${open?'30':'23'}rem">Live TV</div>
+  <div class="wb-left ${open?'open':''}"><div class="dotbg2" style="opacity:.5"></div>${rail('home',rf,open)}</div>
   <div class="wb-title"><div class="m d" style="color:var(--w);opacity:.9">1 BBC One · 34 min left</div><div class="d" style="font-size:3.8rem;margin-top:.7rem">The Apprentice</div><div class="wb-pb"><b></b></div></div>
   <div class="wb-banner"><div class="brand"><img src="logos/pmc-mark-white.svg" alt="PMC" style="height:2.4rem"><span class="d" style="font-size:2.6rem">TV</span></div><div class="wb-r"><div class="ib">${ic('search')}</div><div class="ib">${ic('gear')}</div><div class="clock">20:44</div></div></div>
   <div class="wo-bar wb"><canvas class="dots dh" data-dh></canvas><div class="wo-in wbx">${T.map(card).join('')}</div></div>`};
 S.webos2=()=>S.webos(4);
+S.webos3=()=>S.webos(-1,'search',true);
 S.looks=()=>{const rows=[['Dad','When Dad signs in',1],['PlayStation','When you switch to PlayStation',0],['Late night','After 22:00',0],['Everyday','When nothing else applies',0]];
  const kv=[['Picture mode','Cinema Night'],['Backlight','70'],['Contrast','85'],['Colour','52'],['Colour temperature','Warm 2'],['Sound mode','Speech'],['Dialogue clarity','High'],['Auto volume','On']];
  return head('Looks',`<div class="btn p">${ic('plus')}Save the TV as a Look</div>`)+
