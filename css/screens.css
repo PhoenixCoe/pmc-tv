@@ -330,7 +330,7 @@
 .tile.press .art{transform:translate(.2rem,.2rem);box-shadow:0 0 0 .2rem var(--white),.1rem .1rem 0 .2rem var(--accent)}
 
 /* ---- Picture and Sound, from the TV's own list ---- */
-.tvset{position:absolute;inset:0}
+.tvset{position:absolute;top:0;right:0;bottom:0;left:0}
 .tvset .tback{position:absolute;left:14rem;top:3.4rem;display:flex;align-items:center;gap:.8rem;padding:.7rem 1.3rem .5rem;border:.15rem solid #2a2a2a;background:#101010;font-family:var(--d);text-transform:uppercase;font-size:1.1rem;letter-spacing:.05em;transition:transform .12s var(--x),box-shadow .12s var(--x),background-color .1s,color .1s}
 .tvset .tbi{width:1.3rem;height:1.3rem;display:block}.tvset .tbi svg{width:100%;height:100%}
 .tvset .tback.f{background:var(--white);color:var(--ink);transform:translate(-.2rem,-.2rem);box-shadow:.35rem .35rem 0 var(--accent)}
@@ -376,7 +376,7 @@
 
 /* ---- Home, webOS-style: a green picture, a slanted rail panel, a slanted banner, one strip of slanted tiles. One slant everywhere (rise 6 : run 1). ---- */
 .home.wo{--s:3.23rem;overflow:hidden}
-.hbg{display:none;position:absolute;inset:0;background:var(--accent);mix-blend-mode:screen;opacity:.9;pointer-events:none}.hbg.dim{opacity:.62}body.plate .hbg{display:block}
+.hbg{display:none;position:absolute;top:0;right:0;bottom:0;left:0;background:var(--accent);mix-blend-mode:screen;opacity:.9;pointer-events:none}.hbg.dim{opacity:.62}body.plate .hbg{display:block}
 .whero{display:block;text-align:left;color:var(--white);background:none;border:0;padding:0;position:absolute;left:17rem;bottom:23.6rem;width:58rem;z-index:3}
 .whero .hk{font-family:var(--d);text-transform:uppercase;font-size:1.5rem;letter-spacing:.05em;opacity:.92}
 .whero .ht{font-family:var(--d);text-transform:uppercase;font-size:4.2rem;line-height:1;margin-top:.8rem;letter-spacing:.01em}
@@ -385,9 +385,9 @@
 .wrow{position:absolute;left:2.59rem;right:0;bottom:0;height:21rem;display:flex;align-items:flex-end;overflow:hidden;padding-bottom:0;pointer-events:auto}
 .wrow .dt{--w:calc(7.6rem * var(--u) + var(--s));position:relative;flex:none;width:var(--w);height:19.4rem;margin-left:calc(-1 * var(--s) + .2rem);padding:0;border:0;background:none;z-index:1;color:var(--fg);transition:transform .12s var(--x),filter .12s var(--x)}
 .wrow .dt:first-child{margin-left:0}
-.wrow .dt .fc{position:absolute;inset:0;background:transparent;clip-path:polygon(var(--s) 0,100% 0,calc(100% - var(--s)) 100%,0 100%)}
-.wrow .dt .pl{position:absolute;inset:0;background:var(--bg);overflow:hidden;display:flex;justify-content:center}
-.wrow .dt .pl .dots{position:absolute;inset:0;opacity:.35;background-image:radial-gradient(circle,rgba(0,0,0,.6) 22%,transparent 24%);background-size:1.5rem 1.5rem}
+.wrow .dt .fc{position:absolute;top:0;right:0;bottom:0;left:0;background:transparent;clip-path:polygon(var(--s) 0,100% 0,calc(100% - var(--s)) 100%,0 100%)}
+.wrow .dt .pl{position:absolute;top:0;right:0;bottom:0;left:0;background:var(--bg);overflow:hidden;display:flex;justify-content:center}
+.wrow .dt .pl .dots{position:absolute;top:0;right:0;bottom:0;left:0;opacity:.35;background-image:radial-gradient(circle,rgba(0,0,0,.6) 22%,transparent 24%);background-size:1.5rem 1.5rem}
 .wrow .dt .in{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.9rem;padding:1rem 0 0;width:100%;text-align:center}
 .wrow .dt .la{display:flex;align-items:center;justify-content:center;height:4.4rem}
 .wrow .dt .la .si{display:block;width:3.4rem;height:3.4rem;color:var(--fg)}.wrow .dt .la .si svg{width:100%;height:100%}
@@ -419,3 +419,18 @@
 .dockrow.wrow .dt .la img.lg{width:4.4rem;height:2.6rem}
 .dockrow.wrow .dt .pl .dots{display:none}
 .dockrow.wrow .dt.live::after{content:"";position:absolute;left:50%;bottom:.7rem;width:.9rem;height:.9rem;margin-left:-.1rem;background:var(--white);z-index:3}
+
+/* ---- one shape for every list and button: the slant of the strip (rise 6 : run 1), drawn on a skewed layer so the text stays upright ---- */
+.srow,.scat,.trow,.tgr,.tmode,.eqc,.chip,.gr{position:relative;isolation:isolate;background:none!important;border-color:transparent!important;box-shadow:none!important}
+.srow::before,.scat::before,.trow::before,.tgr::before,.tmode::before,.eqc::before,.chip::before,.gr::before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;z-index:-1;transform:skewX(-9.46deg);background:#131313;border:.15rem solid #2a2a2a;transition:background-color .1s,border-color .1s,box-shadow .12s var(--x)}
+.scat::before{background:transparent;border-color:transparent}
+.srow.f::before,.scat.f::before,.trow.f::before,.tgr.f::before,.tmode.f::before,.eqc.f::before,.chip.f::before,.gr.f::before{background:var(--white);border-color:var(--white);box-shadow:.4rem .4rem 0 var(--accent-hi)}
+.scat.cur::before{box-shadow:inset .35rem 0 0 var(--accent)}.scat.cur.f::before{box-shadow:.4rem .4rem 0 var(--accent-hi)}
+.tgr.cur::before{border-color:var(--accent-hi)}.tmode.on::before{background:var(--accent-panel);border-color:var(--accent-hi)}.chip.on::before{box-shadow:inset 0 -.3rem 0 var(--accent)}
+.gr .gn{background:none;border-right:.15rem solid #2a2a2a}.gr.f .gn{background:none;color:var(--accent);border-color:#bbb}
+body.plate .srow::before,body.plate .trow::before,body.plate .tgr::before,body.plate .tmode::before,body.plate .eqc::before,body.plate .chip::before,body.plate .gr::before{background:rgba(0,0,0,.78);border-color:rgba(255,255,255,.08)}
+/* the pictures on tiles lean the same way */
+.agrid .tile .art{clip-path:polygon(9% 0,100% 0,91% 100%,0 100%);box-shadow:none!important;outline:0!important}
+.agrid .tile.f{filter:drop-shadow(.3rem 0 0 var(--white)) drop-shadow(-.3rem 0 0 var(--white)) drop-shadow(0 .3rem 0 var(--white)) drop-shadow(0 -.3rem 0 var(--white)) drop-shadow(.7rem .75rem 0 var(--accent-hi));z-index:2}
+.agrid .tile.f .art,.agrid .tile.press .art{transform:none}
+.agrid .tile.press{transform:translate(.2rem,.2rem)}
