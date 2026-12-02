@@ -2,7 +2,7 @@
 <body>
 <script src="icons.js"></script>
 <script>
-['home','homerail','homeburg','homefocus','quick','settings','picture','picture2','picture3','sound','yourtv','unsupported','looks','plan','control','roku','webos','webos2','webos3','foundations','light','controls'].forEach(n=>{const d=document.createElement('div');d.id='s-'+n;d.className='screen';document.body.appendChild(d)});
+['home','homerail','homeburg','homefocus','quick','settings','picture','picture2','picture3','sound','yourtv','unsupported','looks','plan','control','roku','webos','webos2','webos3','webostop','webostop2','foundations','light','controls'].forEach(n=>{const d=document.createElement('div');d.id='s-'+n;d.className='screen';document.body.appendChild(d)});
 ICONS.snake='M20 5H9v6h8v7H4M20 5h.1';ICONS.blocks='M5 4h7v7H5zM12 11h7v7h-7z';ICONS.pong='M4 5v9M20 10v9M11 11h2v2h-2z';
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 const L=ic('chevron').replace('class="ic"','class="ic lf"'),R=ic('chevron');
@@ -18,6 +18,7 @@ const tile=(k,cls='',st='')=>{const a=APPS[k];const inner=a.f?`<img class="${a.h
 function dots(cv,fn,cell,color,maxR){const W=cv.width=cv.clientWidth,H=cv.height=cv.clientHeight,c=cv.getContext('2d');c.fillStyle=color;let r=0;for(let y=cell/2;y<H+cell;y+=cell*.866,r++){for(let x=(r%2?cell:cell/2);x<W+cell;x+=cell){const v=fn(x,y,W,H);if(v<=.03)continue;c.beginPath();c.arc(x,y,v*cell*maxR,0,6.2832);c.fill()}}}
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const horizon=(cv,col)=>dots(cv,(x,y,W,H)=>{const top=H-58-18*Math.sin(x/310+1.2)-10*Math.sin(x/130+2.7);return Math.pow(clamp((y-top)/(H-top)),.85)},20,col,.47);
+const waves=(cv,col,amp=1)=>{const W=cv.width=cv.clientWidth,H=cv.height=cv.clientHeight,c=cv.getContext('2d'),cell=W/56,t=40;c.fillStyle=col;for(let y=cell/2;y<H;y+=cell)for(let x=cell/2;x<W;x+=cell){const w=.5+.25*Math.sin(Math.hypot(x-W*.4,y-H*.5)/(cell*7)-t*.8)+.25*Math.sin(Math.hypot(x-W*.7,y-H*.3)/(cell*11)-t*.55);const r=Math.max(0,(w-.3)/.7)*cell*.42*amp;if(r>.4){c.beginPath();c.arc(x,y,r,0,6.2832);c.fill()}}};
 const halo=(cv,rect,col)=>dots(cv,(x,y)=>{const dx=Math.max(rect.l-x,0,x-rect.r),dy=Math.max(rect.t-y,0,y-rect.b),d=Math.hypot(dx,dy);return d<=0?0:Math.pow(clamp(1-d/100),1.5)},13,col,.38);
 const art=(cv,col)=>dots(cv,(x,y,W,H)=>clamp(x/W*1.15+.26*Math.sin(x/95+y/70)-.12),18,col,.47);
 
@@ -39,16 +40,16 @@ const RAIL=[['home','Home'],['search','Search'],['apps','Apps'],['gear','Setting
 function rail(cur,focus,open){return `<nav class="rail ${open?'open':''}"><div class="ri me ${focus==='me'?'f':''}"><span class="icw"><span class="av sm">P</span></span><span class="rl">Phoenix</span></div>
  <div class="rmid">${RAIL.map(r=>`<div class="ri ${cur===r[0]?'cur':''} ${focus===r[0]?'f':''}"><span class="icw">${ic(r[0])}</span><span class="rl">${r[1]}</span></div>`).join('')}</div>
  <div class="ri ${focus==='power'?'f':''}"><span class="icw">${ic('power')}</span><span class="rl">Power</span></div></nav>`}
-function topbar(){return `<div class="topbar"><div class="brand"><img src="logos/pmc-mark-white.svg" alt="PMC"><span class="d">TV</span><span class="hi">Evening, Phoenix</span></div><div class="right"><span class="vol">${ic('volume')}32</span><div class="clock">20:44</div></div></div>`}
-const SRC=[['livetv','TV','Watching','sel'],['gamepad','PlayStation','HDMI 1',''],['stick','Fire Stick','HDMI 2',''],['link','HDMI 3','No signal','off']];
+function topbar(){return `<div class="topbar"><div class="brand"><img src="logos/pmc-mark-white.svg" alt="PMC"><span class="d">TV</span></div><div class="right"><span class="vol">${ic('volume')}32</span><div class="clock">20:44</div></div></div>`}
+const SRC=[['livetv','TV','','sel'],['gamepad','PlayStation','HDMI 1',''],['stick','Fire Stick','HDMI 2',''],['link','HDMI 3','No signal','off']];
 const CH=[[1,'BBC One','The Apprentice',62,'#2C4F8A'],[2,'BBC Two','Mastermind',35,'#2C4F8A'],[3,'ITV1','Coronation Street',80,'#3D6B2A'],[4,'Channel 4','The Great British Bake Off',48,'#5B3E8E'],[5,'Channel 5','All Creatures Great and Small',20,'#7A2E3B']];
 function home(focus){
  const src=SRC.map((s,i)=>`<div class="chip ${s[3]} ${focus==='src'+i?'f':''}">${ic(s[0])}${s[1]} <small>${s[2]}</small></div>`).join('');
  const w=CH[0];
- let onnow=`<div class="ch wide ${focus==='watch'?'f':''}"><div class="art"><div class="dotbg"></div><div class="wt"><div class="m d">Watching · ${w[0]} ${w[1]}</div><div class="d tt">${w[2]}</div></div><div class="pb"><b style="width:${w[3]}%"></b></div></div><div class="name">${w[2]}</div><div class="sub">${w[0]} ${w[1]} · 34 min left</div></div>`;
+ let onnow=`<div class="ch wide ${focus==='watch'?'f':''}"><div class="art"><div class="dotbg"></div><div class="wt"><div class="m d">Watching</div><div class="d tt">${w[2]}</div></div><div class="pb"><b style="width:${w[3]}%"></b></div></div><div class="name">${w[0]} ${w[1]}</div><div class="sub">34 min left</div></div>`;
  onnow+=CH.slice(1).map(c=>`<div class="ch ${focus==='ch'+c[0]?'f':''}"><div class="art" style="--cc:${c[4]}"><div class="dotbg"></div><span class="num d">${c[0]}</span><div class="pb"><b style="width:${c[3]}%"></b></div></div><div class="name">${c[2]}</div><div class="sub">${c[0]} ${c[1]}</div></div>`).join('');
  onnow+=`<div class="ch ${focus==='guide'?'f':''}"><div class="art" style="--bg:#141414"><span class="gi">${ic('calendar')}</span></div><div class="name">Guide</div><div class="sub">Every channel</div></div>`;
- const apps=['youtube','netflix','prime','iplayer','itvx','disney','spotify','photos','browser','all'];
+ const apps=['youtube','netflix','prime','iplayer','itvx','disney','spotify','photos','browser','weather'];
  const games=['snake','blocks','g2048','pong'];
  let low='';apps.forEach((k,i)=>low+=tile(k,focus===k?'f':'',`grid-column:${i%5+1};grid-row:${Math.floor(i/5)+2}`));
  games.forEach((k,i)=>low+=tile(k,focus===k?'f':'',`grid-column:${i%2+6};grid-row:${Math.floor(i/2)+2}`));
@@ -143,24 +144,26 @@ S.control=()=>{const G=(t,l)=>`<div class="card tall"><h3 class="d">${t}</h3>${l
   <div class="cap2">Probe at setup: the TV answers or it does not. If it does not, that row says so in plain words.</div></div>`};
 
 const MENU=[['home','Home'],['search','Search'],['apps','Apps'],['gamepad','Games'],['gear','Settings']];
-S.roku=()=>{const inp=[['livetv','TV','Watching'],['gamepad','PlayStation','HDMI 1'],['stick','Fire Stick','HDMI 2'],['link','HDMI 3','No signal']];
- const ap=['youtube','netflix','prime','iplayer','itvx','disney','spotify','all'];
+S.roku=()=>{const inp=[['livetv','TV',''],['gamepad','PlayStation','HDMI 1'],['stick','Fire Stick','HDMI 2'],['link','HDMI 3','No signal']];
+ const ap=['youtube','netflix','prime','iplayer','itvx','disney','spotify','weather'];
  return `<canvas class="dots" data-hz></canvas><div class="rk-menu"><div class="brand" style="padding:2.2rem 0 0 2.4rem"><img src="logos/pmc-mark-white.svg" alt="PMC" style="height:2rem"><span class="d" style="font-size:2.2rem">TV</span></div>
   <div class="rk-list">${MENU.map((m,i)=>`<div class="rk ${i===0?'cur':''} ${i===0?'f':''}">${m[1]}</div>`).join('')}</div>
   <div class="rk-foot"><span class="av sm">P</span><span>Phoenix</span><span style="margin-left:auto">20:44</span></div></div>
   <div class="rk-body"><div class="sech m d" style="position:static;margin-bottom:1rem">Inputs</div><div class="rk-g">${inp.map((s,i)=>`<div class="inp ${i===0?'sel':''} ${s[1]==='HDMI 3'?'off':''}"><span class="ii">${ic(s[0])}</span><div class="nn">${s[1]}</div><div class="ss">${s[2]}</div></div>`).join('')}</div>
-  <div class="sech m d" style="position:static;margin:2.4rem 0 1rem">Apps</div><div class="rk-g">${ap.map(k=>tile(k)).join('')}</div></div>
-  <div class="rk-note">Roku-style: always-open list on the left, tiles on the right. Press right to leave the list.</div>`};
-S.webos=(foc=0,rf=null,open=false)=>{
- const T=[['livetv','TV','#1F5D43','#3FA070',2,'Watching'],['gamepad','PlayStation','#2f3a8f','#5a68d6',1],['stick','Fire Stick','#c2571a','#f08a45',1],['youtube','YouTube','#FF0000','#FF3B30',1],['netflix','Netflix','#000','#E50914',1],['prime','Prime Video','#FFFFFF','#00A8E1',1,'','#141414'],['itvx','ITVX','#C6E52C','#C6E52C',1,'','#141414','brightness(0)'],['iplayer','BBC iPlayer','#FFFFFF','#F54997',1,'','#141414','invert(1) hue-rotate(180deg)'],['disney','Disney+','#113CCF','#4A78F0',1],['spotify','Spotify','#1DB954','#1DB954',1],['games','Games','#B49A57','#D8BE78',1],['browser','Browser','#285493','#3C74C2',1],['apps','All apps','#6b3fa0','#9C78D8',1]];
- const icn={livetv:'livetv',gamepad:'gamepad',stick:'stick',games:'dice',browser:'globe',apps:'apps'};
+  <div class="sech m d" style="position:static;margin:2.4rem 0 1rem">Apps</div><div class="rk-g">${ap.map(k=>tile(k)).join('')}</div></div>`};
+S.webos=(foc=0,rf=null,open=false,top=null)=>{
+ const T=[['livetv','TV','#1F5D43','#3FA070',2],['gamepad','PlayStation','#2f3a8f','#5a68d6',1],['stick','Fire Stick','#c2571a','#f08a45',1],['youtube','YouTube','#FF0000','#FF3B30',1],['netflix','Netflix','#000','#E50914',1],['prime','Prime Video','#FFFFFF','#00A8E1',1,'','#141414'],['itvx','ITVX','#C6E52C','#C6E52C',1,'','#141414','brightness(0)'],['iplayer','BBC iPlayer','#FFFFFF','#F54997',1,'','#141414','invert(1) hue-rotate(180deg)'],['disney','Disney+','#113CCF','#4A78F0',1],['spotify','Spotify','#1DB954','#1DB954',1],['games','Games','#B49A57','#D8BE78',1],['browser','Browser','#285493','#3C74C2',1],['weather','Weather','#1B6F7D','#2A93A3',1]];
+ const icn={weather:'cloudsun',livetv:'livetv',gamepad:'gamepad',stick:'stick',games:'dice',browser:'globe',apps:'apps'};
  const card=(t,i)=>{const a=APPS[t[0]];const inner=a&&a.f?`<img src="logos/${a.f}" ${t[7]?`style="filter:${t[7]}"`:''} alt="">`:ic(icn[t[0]]);return `<div class="dt ${i===foc?'f':''}" style="--bg:${t[2]};--plate:${t[3]};--u:${t[4]};--fg:${t[6]||'#FBF6EC'}"><div class="fc">${t[4]>1?'<div class="dotbg2"></div>':''}<div class="in"><div class="la2">${inner}</div><div class="ln2">${t[1]}${t[5]?`<small>${t[5]}</small>`:''}</div></div></div></div>`};
- return `<div class="wb-bg"><div class="dotbg2"></div></div>
-  <div class="wb-live d" style="left:${open?'30':'23'}rem">Live TV</div>
-  <div class="wb-left ${open?'open':''}"><div class="dotbg2" style="opacity:.5"></div>${rail('home',rf,open)}</div>
+ return `<div class="wb-bg"><canvas class="dots" data-wv></canvas></div>
+  ${top?'':`<div class="wb-left ${open?'open':''}"><div class="dotbg2" style="opacity:.5"></div>${rail('home',rf,open)}</div>`}
   <div class="wb-title"><div class="m d" style="color:var(--w);opacity:.9">1 BBC One · 34 min left</div><div class="d" style="font-size:3.8rem;margin-top:.7rem">The Apprentice</div><div class="wb-pb"><b></b></div></div>
-  <div class="wb-banner"><div class="brand"><img src="logos/pmc-mark-white.svg" alt="PMC" style="height:2.4rem"><span class="d" style="font-size:2.6rem">TV</span></div><div class="wb-r"><div class="ib">${ic('search')}</div><div class="ib">${ic('gear')}</div><div class="clock">20:44</div></div></div>
+  ${top?`<div class="tn-bar"><div class="brand"><img src="logos/pmc-mark-white.svg" alt="PMC" style="height:2.4rem"><span class="d" style="font-size:2.6rem">TV</span></div><div class="tn-list">${topnav(top==='home'?null:top)}</div><div class="tn-r"><span class="vol">${ic('volume')}32</span><div class="clock">20:44</div></div></div>`:`<div class="wb-banner"><div class="brand"><img src="logos/pmc-mark-white.svg" alt="PMC" style="height:2.4rem"><span class="d" style="font-size:2.6rem">TV</span></div><div class="wb-r"><span class="vol">${ic('volume')}32</span><div class="clock">20:44</div></div></div>`}
   <div class="wo-bar wb"><canvas class="dots dh" data-dh></canvas><div class="wo-in wbx">${T.map(card).join('')}</div></div>`};
+
+const topnav=(foc)=>[['me','Phoenix'],['home','Home'],['search','Search'],['apps','Apps'],['gear','Settings'],['power','Power']].map(([i,n])=>`<div class="tn ${foc===i?'f':''} ${i==='home'?'cur':''}">${i==='me'?'<span class="av sm">P</span>':ic(i)}<span>${n}</span></div>`).join('');
+S.webostop=(foc=null)=>S.webos(-1,null,false,foc||'home');
+S.webostop2=()=>S.webostop('search');
 S.webos2=()=>S.webos(4);
 S.webos3=()=>S.webos(-1,'search',true);
 S.looks=()=>{const rows=[['Dad','When Dad signs in',1],['PlayStation','When you switch to PlayStation',0],['Late night','After 22:00',0],['Everyday','When nothing else applies',0]];
@@ -230,7 +233,8 @@ S.controls=()=>`<h1 class="abs d l" style="left:5.6rem;top:2.6rem">Controls</h1>
 function show(name){const el=document.getElementById('s-'+name);document.querySelectorAll('.screen').forEach(e=>e.classList.remove('on'));el.classList.add('on');
  document.body.dataset.accent=(name==='homeburg')?'burgundy':'';
  if(!el.dataset.built){el.innerHTML=S[name]();el.dataset.built=1}
- const hz=el.querySelector('[data-hz]');if(hz)horizon(hz,name==='homefocus'?shade('#E50914',-.4):shade(css('--g1'),-.12));
+ const hz=el.querySelector('[data-hz]');if(hz)waves(hz,name==='homefocus'?shade('#E50914',-.78):shade(css('--g1'),-.74),.55);
+ const wv=el.querySelector('[data-wv]');if(wv)waves(wv,shade(css('--g2'),-.42),.8);
  const a=el.querySelector('[data-art]');if(a)art(a,shade(css('--g2'),-.5));
  el.querySelectorAll('[data-demo]').forEach(cv=>{const k=cv.dataset.demo;if(k==='horizon')horizon(cv,shade(css('--g1'),-.12));if(k==='art')art(cv,shade(css('--g2'),-.5));
   if(k==='halo'){halo(cv,{l:cv.clientWidth/2-cv.clientWidth*.2,r:cv.clientWidth/2+cv.clientWidth*.2,t:cv.clientHeight*.28,b:cv.clientHeight*.72},'#E50914')}

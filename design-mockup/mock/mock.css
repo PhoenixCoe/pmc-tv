@@ -377,3 +377,17 @@ button{all:unset;box-sizing:border-box}
 .wbx .dt .ln2{color:var(--fg)}
 .wbx .dt .la2 .ic{color:var(--fg)}
 .wb-live{left:23rem}
+
+/* focus never changes a thing's size: the strips keep their height, the hover is the white edge and the dot halo */
+.wbx .dt.f{--s:2.9rem;height:17.5rem;transform:none}
+.wbx .dt.f .fc::before{clip-path:polygon(calc(var(--s) + .24rem) .2rem,calc(100% - .2rem) .2rem,calc(100% - var(--s) - .24rem) calc(100% + 1rem),.2rem calc(100% + 1rem))}
+.wbx .dt.f .ln2{font-weight:700}
+.wb-bg .dots{opacity:1}
+/* top bar version */
+.tn-bar{position:absolute;left:0;right:0;top:0;height:8rem;background:#000;display:flex;align-items:center;padding:0 4rem 0 3rem;z-index:3}
+.tn-list{display:flex;gap:.8rem;margin-left:auto;margin-right:4rem}
+.tn{position:relative;display:flex;align-items:center;gap:.8rem;height:4.6rem;padding:0 1.6rem;font-family:var(--d);text-transform:uppercase;font-size:1.7rem;letter-spacing:.04em;color:var(--dim);padding-top:.2rem}
+.tn .ic{width:2.4rem;height:2.4rem}.tn .av.sm{margin:0;width:2.8rem;height:2.8rem;font-size:1.4rem}
+.tn.cur{color:var(--w)}.tn.cur::after{content:"";position:absolute;left:1.6rem;right:1.6rem;bottom:-.7rem;height:.3rem;background:var(--g1)}
+.tn.f{background:var(--w);color:#141414;transform:translate(-.2rem,-.25rem);box-shadow:.5rem .6rem 0 var(--g1)}
+.tn-r{display:flex;align-items:center;gap:1.6rem}.tn-r .clock{margin:0;width:auto;font-size:2.1rem}
