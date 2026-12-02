@@ -14,12 +14,10 @@
     return inst;
   });
 
-  // the header every app has: a name on the left, a clock on the right
+  // the header every app has: the name, same size and place as on every other page (the clock lives in the sidebar)
   PMC.appHead = (name, icon, extra) => {
-    const t = h('span.ahtime'), paint = () => { const n = PMC.now(); t.textContent = n.time + (n.ap ? ' ' + n.ap : ''); };
-    paint(); const iv = setInterval(paint, 15000);
-    const el = h('header.ahead', h('span.ahic', { html: PMC.icon(icon) }), h('h1', { text: name }), extra || null, t);
-    el._stop = () => clearInterval(iv);
+    const el = h('header.ahead', h('h1', { text: name }), extra || null);
+    el._stop = () => {};
     return el;
   };
 

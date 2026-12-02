@@ -175,7 +175,8 @@ class Guide:
             ev = [e for e in self.events.get(num, []) if e[1] > now][:2]
             pack = lambda e: {'title': e[2], 'sub': e[3], 'start': int(e[0]), 'end': int(e[1]), 'image': e[4]} if e else None
             out.append({'number': num, 'name': name, 'now': pack(ev[0] if ev and ev[0][0] <= now else None),
-                        'next': pack(ev[1] if len(ev) > 1 and ev[0][0] <= now else (ev[0] if ev else None))})
+                        'next': pack(ev[1] if len(ev) > 1 and ev[0][0] <= now else (ev[0] if ev else None)),
+                        'later': [pack(e) for e in self.events.get(num, []) if e[1] > now and e[0] < now + 4 * 3600][:12]})
         return out
 
 

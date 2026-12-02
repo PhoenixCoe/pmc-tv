@@ -1,5 +1,5 @@
-/* Weather. A pixel sky behind the numbers, from Open-Meteo (free, no account).
-   Move along the hours or down the week and the sky changes to match. */
+/* Weather, from Open-Meteo (free, no account). A big reading on a colour plate that follows the weather,
+   hours and days as slanted tiles along the bottom. Move along them and the reading changes to match. */
 (() => {
   'use strict';
   const { h } = PMC;
@@ -35,99 +35,90 @@
   };
 
 
+  // the colour a kind of weather wears: [plate, ink]
+  const COL = { clear: ['#E5B53C', '#1A1A1A'], partly: ['#8DB2D8', '#14202D'], cloud: ['#6E7C8C', '#FAFAF7'], fog: ['#8A8F94', '#FAFAF7'], drizzle: ['#4C8CB5', '#FAFAF7'], rain: ['#2F5F9E', '#FAFAF7'], snow: ['#CFE3EE', '#14202D'], storm: ['#5B3E8C', '#FAFAF7'] };
+  const NIGHT = { clear: ['#2B3A6B', '#FAFAF7'], partly: ['#3C4F7A', '#FAFAF7'] };
+  const tint = (kind, night) => (night && NIGHT[kind]) || COL[kind] || COL.cloud;
+
   PMC.appScene('weather', (params, el) => {
     const place = () => PMC.dev.get('weatherPlace');
     const head = PMC.appHead('Weather', 'cloudsun');
-    const under = h('canvas.wxcv', { width: 448, height: 270 }), canvas = h('canvas.wxcv', { width: 448, height: 270 });
-    const scene = PMC.wxScene(canvas), ui = h('div.wxui', { 'data-scroll': 'v' });
-    const app = h('div.app.wxapp', under, canvas, ui, head);
-    el.appendChild(app);
-    ui.addEventListener('scroll', () => app.classList.toggle('sc', ui.scrollTop > 30));
-    let token = 0, now = null, shown = '', wind = 6;
+    const plate = h('div.wxplate'), when = h('small.wxwhen'), big = h('div.wxbig'), cond = h('h2.wxcond'), l1 = h('p'), l2 = h('p'), ic = h('span.wxic');
+    plate.appendChild(h('span.dots'));
+    plate.appendChild(h('div.wxin', ic, h('div.wxtx', when, big, cond, l1, l2)));
+    const info = h('div.wxinfo'), hours = h('div.wxtr.hrs', { 'data-scroll': 'h' }), days = h('div.wxtr.dys', { 'data-scroll': 'h' });
+    const hl = h('h3.wxl.l1', { text: 'Next hours' }), dl_ = h('h3.wxl.l2', { text: 'This week' });
+    const root = h('div.app.wx', head, plate, info, hl, hours, dl_, days);
+    el.appendChild(root);
+    let token = 0, now = null, first = null;
 
-    // change the sky. When the kind of weather changes the new sky fades in over the old one.
-    function sky(kind, night, instant) {
-      const key = kind + (night ? 'n' : 'd');
-      if (key === shown) return; shown = key;
-      if (!instant) { under.style.imageRendering = canvas.style.imageRendering; under.getContext('2d').drawImage(canvas, 0, 0); }
-      scene.set(kind, { night, wind, cold: !!(now && now.num < 10), seed: 11 });
-      if (!instant) { canvas.classList.remove('skyin'); void canvas.offsetWidth; canvas.classList.add('skyin'); }
+    function preview(v) {
+      const c = tint(v.kind, v.night);
+      plate.style.setProperty('--pb', c[0]); plate.style.setProperty('--pf', c[1]);
+      when.textContent = v.when; big.textContent = v.temp; cond.textContent = v.label; ic.innerHTML = PMC.icon(v.icon);
+      l1.textContent = v.l1 || ''; l2.textContent = v.l2 || '';
     }
-
-    // what the big number and the words show: now, an hour you moved to, or a day
-    const R = { when: h('span.wxwhen'), t: h('div.wxt'), c: h('h2.wxc'), hl: h('span.wxchip'), fl: h('span.wxchip') };
-    function preview(s) {
-      sky(s.kind, s.night);
-      R.when.textContent = s.when; R.t.textContent = s.temp; R.c.textContent = s.label;
-      R.hl.textContent = s.hl || ''; R.hl.style.display = s.hl ? '' : 'none'; R.fl.textContent = s.fl || ''; R.fl.style.display = s.fl ? '' : 'none';
-    }
-
     const hourName = iso => { const hh = +iso.slice(11, 13); return PMC.dev.get('clock24') ? String(hh).padStart(2, '0') + ':00' : (hh % 12 || 12) + (hh < 12 ? ' am' : ' pm'); };
     const clockName = iso => { const hh = +iso.slice(11, 13), mm = iso.slice(14, 16); return PMC.dev.get('clock24') ? String(hh).padStart(2, '0') + ':' + mm : (hh % 12 || 12) + ':' + mm + (hh < 12 ? ' am' : ' pm'); };
+    const show = on => { [plate, info, hl, hours, dl_, days].forEach(x => x.style.display = on ? '' : 'none'); };
+    let msgEl = null;
     const msg = (title, text, label, ok) => {
-      ui.scrollTop = 0; PMC.clear(ui); const b = PMC.f(h('button.btn.pri', { text: label }), { ok });
-      ui.appendChild(h('div.wxmsg', h('h2', { text: title }), h('p', { text }), h('div.pacts', b)));
-      PMC.focus.set(b, { quiet: true, instant: true });
+      show(false); if (msgEl) msgEl.remove();
+      const b = ok ? PMC.f(h('button.btn.pri', { text: label }), { ok }) : null;
+      msgEl = h('div.wxmsg', h('h2', { text: title }), h('p', { text }), b ? h('div.pacts', b) : null); root.appendChild(msgEl);
+      if (b) PMC.focus.set(b, { quiet: true, instant: true });
+    };
+    const tile = (key, label, v, sub, onFocus) => {
+      const c = tint(v.kind, v.night);
+      return PMC.f(h('button.wxt', { data: { key }, style: '--bg:' + c[0] + ';--fg:' + c[1] }, h('span.fc', h('span.pl', h('span.dots'), h('span.in', h('small', { text: label }), h('span.ti', { html: PMC.icon(v.icon) }), h('b', { text: v.temp }), h('em', { text: sub || '' }))))), { quiet: true, focus: onFocus });
     };
 
     async function load() {
       const p = place(), mine = ++token;
       head.querySelector('h1').textContent = p ? p.name : 'Weather';
-      now = null; shown = ''; sky('partly', false, true);
+      now = null; first = null;
       if (!p) return msg('Where are you?', 'Pick a town or city in Settings, under Apps.', 'Open settings', () => PMC.go('/settings/apps'));
-      PMC.clear(ui); ui.appendChild(h('div.wxmsg', h('div.loading', h('i.spin'), h('b', { text: 'Getting the weather for ' + p.name }))));
+      msg('Getting the weather', p.name, null, null);
       let d;
-      try { d = await PMC.wxGet('https://api.open-meteo.com/v1/forecast?latitude=' + p.lat + '&longitude=' + p.lon + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max&wind_speed_unit=mph&timezone=auto&forecast_days=7'); }
+      try { d = await PMC.wxGet('https://api.open-meteo.com/v1/forecast?latitude=' + p.lat + '&longitude=' + p.lon + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,weather_code,is_day,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunrise,sunset&wind_speed_unit=mph&timezone=auto&forecast_days=7'); }
       catch (e) { d = null; }
       if (mine !== token) return;
-      if (!d || !d.current) { shown = ''; sky('cloud', false, true); return msg('The weather did not load', 'Check the TV is online.', 'Try again', load); }
-      draw(d, p);
+      if (!d || !d.current) return msg('The weather did not load', 'Check the TV is online.', 'Try again', load);
+      draw(d);
     }
 
-    function draw(d, p) {
-      const c = d.current, dl = d.daily, deg = v => Math.round(v) + '°', night = !c.is_day, info = WMO(c.weather_code, night);
-      wind = c.wind_speed_10m || 0;
-      now = { kind: info.kind, night, num: c.temperature_2m, temp: deg(c.temperature_2m), label: info.label, when: 'Now', hl: 'High ' + deg(dl.temperature_2m_max[0]) + '   Low ' + deg(dl.temperature_2m_min[0]), fl: 'Feels like ' + deg(c.apparent_temperature) };
-      PMC.clear(ui); ui.scrollTop = 0;
-      const first = [];
+    function draw(d) {
+      if (msgEl) { msgEl.remove(); msgEl = null; }
+      show(true);
+      const c = d.current, dl = d.daily, deg = v => Math.round(v) + '°', night = !c.is_day, wi = WMO(c.weather_code, night);
+      now = { kind: wi.kind, night, icon: wi.icon, temp: deg(c.temperature_2m), label: wi.label, when: 'Now', l1: 'High ' + deg(dl.temperature_2m_max[0]) + '   Low ' + deg(dl.temperature_2m_min[0]), l2: 'Feels like ' + deg(c.apparent_temperature) };
+      preview(now);
 
-      // the big number, over the sky
-      ui.appendChild(h('section.wxnow', R.when, h('div.wxrow', R.t, h('div.wxside', R.c, R.hl, R.fl))));
-      shown = ''; sky(info.kind, night, true); preview(now);
+      // the numbers beside the reading
+      const dir = COMPASS[Math.round((c.wind_direction_10m || 0) / 45) % 8];
+      PMC.clear(info);
+      [['wind', 'Wind', Math.round(c.wind_speed_10m) + ' mph ' + dir], ['drop', 'Humidity', c.relative_humidity_2m + '%'], ['rain', 'Rain today', (dl.precipitation_probability_max[0] || 0) + '%'],
+        ['sun', 'UV', Math.round(dl.uv_index_max[0] || 0) + ' ' + uv(dl.uv_index_max[0] || 0)], ['sunrise', 'Sunrise', clockName(dl.sunrise[0])], ['sunset', 'Sunset', clockName(dl.sunset[0])]]
+        .forEach(t => info.appendChild(h('div.wxi', h('span.i', { html: PMC.icon(t[0]) }), h('small', { text: t[1] }), h('b', { text: t[2] }))));
 
       // the next twelve hours
+      PMC.clear(hours); PMC.clear(days);
       const idx = Math.max(0, d.hourly.time.findIndex(x => x >= c.time.slice(0, 13) + ':00'));
-      const hrs = h('div.wxhrs', { 'data-scroll': 'h' });
       for (let i = idx; i < idx + 12 && i < d.hourly.time.length; i++) {
         const t = d.hourly.time[i], hn = !d.hourly.is_day[i], hi = WMO(d.hourly.weather_code[i], hn), pop = d.hourly.precipitation_probability[i] || 0, tm = i === idx ? 'Now' : hourName(t);
-        const card = PMC.f(h('button.wxh', { data: { key: 'h' + (i - idx) } }, h('small.t', { text: tm }), h('span.i', { html: PMC.icon(hi.icon) }), h('b', { text: deg(d.hourly.temperature_2m[i]) }), h('em', { text: pop >= 20 ? pop + '%' : '' })),
-          { quiet: true, focus: () => preview(i === idx ? now : { kind: hi.kind, night: hn, temp: deg(d.hourly.temperature_2m[i]), label: hi.label, when: 'At ' + tm, hl: '', fl: pop >= 20 ? pop + '% chance of rain' : '' }) });
-        if (i === idx) first.push(card); hrs.appendChild(card);
+        const v = { kind: hi.kind, night: hn, icon: hi.icon, temp: deg(d.hourly.temperature_2m[i]), label: hi.label, when: i === idx ? 'Now' : 'At ' + tm, l1: pop >= 20 ? pop + '% chance of rain' : '', l2: '' };
+        const card = tile('h' + (i - idx), tm, v, pop >= 20 ? pop + '%' : '', () => preview(i === idx ? now : v));
+        if (i === idx) first = card; hours.appendChild(card);
       }
-      ui.appendChild(h('section.wxsec', h('h2', { text: 'Next hours' }), hrs));
-
       // the week
-      const lo = Math.min(...dl.temperature_2m_min), hi = Math.max(...dl.temperature_2m_max), span = Math.max(1, hi - lo), days = h('div.wxdays');
       dl.time.forEach((day, i) => {
-        const dt = new Date(day + 'T12:00'), name = i === 0 ? 'Today' : DAYS[dt.getDay()], di = WMO(dl.weather_code[i], false), pop = dl.precipitation_probability_max[i] || 0;
-        const bar = h('span.wxbar', h('i', { style: 'left:' + ((dl.temperature_2m_min[i] - lo) / span * 100) + '%;width:' + Math.max(6, (dl.temperature_2m_max[i] - dl.temperature_2m_min[i]) / span * 100) + '%' }));
-        days.appendChild(PMC.f(h('button.wxd', { data: { key: 'd' + i } }, h('b', { text: name }), h('span.i', { html: PMC.icon(di.icon) }), h('em', { text: pop >= 20 ? pop + '%' : '' }), h('small', { text: deg(dl.temperature_2m_min[i]) }), bar, h('b.hi', { text: deg(dl.temperature_2m_max[i]) })),
-          { quiet: true, focus: () => preview(i === 0 ? now : { kind: di.kind, night: false, temp: deg(dl.temperature_2m_max[i]), label: di.label, when: name, hl: 'Low ' + deg(dl.temperature_2m_min[i]), fl: pop >= 20 ? pop + '% chance of rain' : '' }) }));
+        const dt = new Date(day + 'T12:00'), name = i === 0 ? 'Today' : DAYS[dt.getDay()].slice(0, 3), full = i === 0 ? 'Today' : DAYS[dt.getDay()], di = WMO(dl.weather_code[i], false), pop = dl.precipitation_probability_max[i] || 0;
+        const v = { kind: di.kind, night: false, icon: di.icon, temp: deg(dl.temperature_2m_max[i]), label: di.label, when: full, l1: 'Low ' + deg(dl.temperature_2m_min[i]), l2: pop >= 20 ? pop + '% chance of rain' : '' };
+        days.appendChild(tile('d' + i, name, v, 'Low ' + deg(dl.temperature_2m_min[i]), () => preview(i === 0 ? now : v)));
       });
-      ui.appendChild(h('section.wxsec', h('h2', { text: 'This week' }), days));
-
-      // the details
-      const dir = COMPASS[Math.round((c.wind_direction_10m || 0) / 45) % 8];
-      const tiles = [['thermo', 'Feels like', deg(c.apparent_temperature)], ['wind', 'Wind', Math.round(c.wind_speed_10m) + ' mph ' + dir], ['drop', 'Humidity', c.relative_humidity_2m + '%'], ['rain', 'Chance of rain', (dl.precipitation_probability_max[0] || 0) + '%'],
-        ['sun', 'UV index', Math.round(dl.uv_index_max[0] || 0) + ' ' + uv(dl.uv_index_max[0] || 0)], ['cloud', 'Cloud cover', c.cloud_cover + '%'], ['sunrise', 'Sunrise', clockName(dl.sunrise[0])], ['sunset', 'Sunset', clockName(dl.sunset[0])]];
-      const grid = h('div.wxtiles');
-      tiles.forEach(t => grid.appendChild(PMC.f(h('div.wxtl', h('span.i', { html: PMC.icon(t[0]) }), h('small', { text: t[1] }), h('b', { text: t[2] })), { quiet: true, focus: () => preview(now) })));
-      ui.appendChild(h('section.wxsec', h('h2', { text: 'Right now' }), grid));
-
-      app.first = first[0];
-      PMC.focus.set(first[0], { quiet: true, instant: true });
+      PMC.focus.set(first, { quiet: true, instant: true });
     }
     load();
-    return { el, noFirst: true, back: PMC.backDefault, destroy() { head._stop(); scene.destroy(); }, get last() { return this._l || app.first; }, set last(v) { this._l = v; } };
+    return { el, noFirst: true, back: PMC.backDefault, destroy() { head._stop(); }, get last() { return this._l || first; }, set last(v) { this._l = v; } };
   });
 })();

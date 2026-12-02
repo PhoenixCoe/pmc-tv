@@ -38,7 +38,7 @@
   PMC.retint = el => { PMC.stage.tint(tintOfEl(el) || sceneTint || PMC.accent().tint); };
   PMC.on('focus', el => { if (!PMC.resting && !PMC.booting) PMC.retint(el); });
 
-  const PLATE = ['settings', 'search', 'manage', 'tvset', 'games'], PLATE_APPS = ['live', 'clock', 'radio'];
+  const PLATE = ['settings', 'search', 'manage', 'tvset', 'games'], PLATE_APPS = ['live', 'radio'];
   function show(id, params, path, o) {
     const f = SCENES[id]; if (!f) return;
     const old = cur, el = h('div.scene.s-' + id);
@@ -84,7 +84,7 @@
   };
   // the default for Back on a screen that has no business of its own: go home
   PMC.backDefault = () => { if (curId !== 'home') { PMC.snd('back'); PMC.go('/home'); return true; } return false; };
-  PMC.on('remote-nav', m => { if (quiet()) return; const p = { home: '/home', search: '/search', apps: '/manage', settings: '/settings', livetv: '/apps/live', photos: '/apps/photos', weather: '/apps/weather', radio: '/apps/radio', clock: '/apps/clock', games: '/games', browser: '/apps/browser' }[m.to]; if (p) { PMC.layers.clearAbove(); PMC.go(p); } });
+  PMC.on('remote-nav', m => { if (quiet()) return; const p = { home: '/home', search: '/search', apps: '/manage', settings: '/settings', livetv: '/apps/live', photos: '/apps/photos', weather: '/apps/weather', radio: '/apps/radio', games: '/games', browser: '/apps/browser' }[m.to]; if (p) { PMC.layers.clearAbove(); PMC.go(p); } });
 
   // ---- the clock ---------------------------------------------------------------------------------------------------------------
   PMC.now = () => { const d = new Date(), h24 = PMC.dev.get('clock24'); return { d, time: PMC.fmtTime(d, h24), ap: h24 ? '' : PMC.ampm(d),

@@ -4,44 +4,49 @@
   const { h } = PMC;
   const A = () => PMC.apps;
 
-  // ---- Apps: tick the ones you want on Home
+  // ---- Library: every app in rows. OK opens it, Options pins it to Home or hides it.
   PMC.scene('manage', (params, el) => {
-    const rail = PMC.rail('manage'), page = h('div.page', { 'data-scroll': 'v' });
+    const rail = PMC.rail('manage'), page = h('div.page.lib', { 'data-scroll': 'v' });
     el.appendChild(h('div.home', rail, h('div.hbody', page)));
     const on = a => A().shown().some(x => x.id === a.id);
 
-    function pickTile(a) {
-      const t = PMC.f(h('button.tile.pick' + (on(a) ? '.on' : ''), { data: { key: a.id } }, A().art(a), h('span.lbl', { text: a.name }), h('i.tick', { html: PMC.icon('check') })), {
-        ok: () => { A().setVisible(a, !on(a)); t.classList.toggle('on', on(a)); },
-        opt: a.kind === 'web' ? async () => { const i = await PMC.menu({ title: a.name, items: [{ label: 'Remove', icon: 'trash', danger: true }] }); if (i === 0) { A().removeWeb(a.id); render(); } } : null,
+    function appTile(a) {
+      const t = PMC.f(h('button.tile' + (on(a) ? '.on' : ''), { data: { key: a.id } }, h('span.aw', A().art(a)), h('span.lbl', { text: a.name })), {
+        ok: () => A().open(a),
+        opt: async () => {
+          const items = [{ label: on(a) ? 'Hide from Home' : 'Pin to Home', icon: on(a) ? 'x' : 'check' }];
+          if (a.kind === 'web') items.push({ label: 'Remove website', icon: 'trash', danger: true });
+          const i = await PMC.menu({ title: a.name, items });
+          if (i === 0) { A().setVisible(a, !on(a)); PMC.toast(a.name + (on(a) ? ' is on Home' : ' hidden from Home'), { icon: 'check' }); render(); }
+          if (i === 1) { A().removeWeb(a.id); render(); }
+        },
       });
       return t;
     }
-    function section(title, sub) { const s = h('section.sec'); s.appendChild(h('h2', { text: title })); if (sub) s.appendChild(h('p.ssub', { text: sub })); return s; }
-
     async function addSite() {
       const url = await PMC.ask({ title: 'Website address', kind: 'url', hint: 'For example: bbc.co.uk/weather', max: 200 }); if (!url || !url.trim()) return;
-      let host = url.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+      const host = url.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
       const name = await PMC.ask({ title: 'Name it', value: host.split('.')[0].replace(/^./, c => c.toUpperCase()), max: 16 }); if (!name || !name.trim()) return;
       A().addWeb(name.trim(), url.trim()); PMC.toast(name.trim() + ' added to Home', { icon: 'check' }); render(true);
     }
-
+    function row(title, list, extra) {
+      if (!list.length && !extra) return;
+      const s = h('section.sec'), r = h('div.agrid.lrow', { 'data-scroll': 'h' });
+      s.appendChild(h('h2', { text: title }));
+      if (extra) r.appendChild(extra);
+      list.forEach(a => r.appendChild(appTile(a)));
+      s.appendChild(r); page.appendChild(s);
+    }
     function render(focusNew) {
-      const key = PMC.focus.cur && PMC.focus.cur.dataset ? PMC.focus.cur.dataset.key : null;
-      const top = page.scrollTop;
+      const key = PMC.focus.cur && PMC.focus.cur.dataset ? PMC.focus.cur.dataset.key : null, top = page.scrollTop;
       PMC.clear(page);
-      const head = h('div.phead', h('h1', { text: 'Apps' }), h('p', { text: 'Tick what you want on Home. Press Options on a website to remove it.' }));
-      page.appendChild(head);
-      const s0 = section('Add'), g0 = h('div.agrid');
-      g0.appendChild(PMC.f(h('button.tile.addweb', { data: { key: 'add' } }, h('span.art', { style: 'background:#171717;color:#FAFAF7' }, h('span.bi', { html: PMC.icon('plus') })), h('span.lbl', { text: 'Add a website' })), { ok: addSite }));
-      s0.appendChild(g0); page.appendChild(s0);
-      const tvApps = A().TV, built = A().BUILTIN, webs = A().web();
-      const known = A().knowsTV();
-      const mk = (title, sub, list) => { if (!list.length) return; const s = section(title, sub), g = h('div.agrid'); list.forEach(a => g.appendChild(pickTile(a))); s.appendChild(g); page.appendChild(s); };
-      mk('Streaming and TV', known ? 'Tick the ones you want on Home.' : 'Link the TV and these match what is installed.', tvApps.filter(a => !/music|spotify|tiktok/i.test(a.id)));
-      mk('Music and video', '', tvApps.filter(a => /music|spotify|tiktok/i.test(a.id)));
-      mk('Built in', 'These need no TV app.', built);
-      mk('Your websites', '', webs);
+      page.appendChild(h('div.phead', h('h1', { text: 'Library' }), h('p', { text: 'OK opens. Options pins to Home or hides.' })));
+      const tvApps = A().TV, webs = A().web();
+      const add = PMC.f(h('button.tile.addweb', { data: { key: 'add' } }, h('span.aw', h('span.art', { style: 'background:#171717;color:#FAFAF7' }, h('span.bi', { html: PMC.icon('plus') }))), h('span.lbl', { text: 'Add a website' })), { ok: addSite });
+      row('Streaming and TV', tvApps.filter(a => !/music|spotify|tiktok/i.test(a.id)));
+      row('Music and video', tvApps.filter(a => /music|spotify|tiktok/i.test(a.id)));
+      row('Built in', A().BUILTIN);
+      row('Your websites', webs, add);
       page.scrollTop = top;
       const t = key && PMC.$('[data-key="' + key + '"]', page);
       if (focusNew && webs.length) { const w = PMC.$('[data-key="' + webs[webs.length - 1].id + '"]', page); if (w) PMC.focus.set(w, { quiet: true }); }

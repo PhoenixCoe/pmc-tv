@@ -37,10 +37,9 @@
     BI('photos', 'Photos', 'photo', 'linear-gradient(160deg,#C9AE63,#5E4D22)', null, '/apps/photos', 'Slideshows from your Pi'),
     BI('weather', 'Weather', 'cloudsun', 'linear-gradient(160deg,#2A93A3,#0D3A44)', null, '/apps/weather', 'Now and the week ahead'),
     BI('radio', 'Radio', 'radio', 'linear-gradient(160deg,#C65D49,#4D1E17)', null, '/apps/radio', 'Stations from around the world', { off: 1 }),
-    BI('clock', 'Clock', 'clock', 'linear-gradient(160deg,#7D5BC4,#2B1B52)', null, '/apps/clock', 'Alarms, timer, stopwatch', { off: 1 }),
   ];
   const ORDER = ['livetv', 'youtube', 'netflix', 'primevideo', 'iplayer', 'itvx', 'disney', 'channel4', 'my5', 'stv', 'now', 'appletv', 'paramount', 'pluto', 'plex', 'twitch', 'dazn', 'bbcnews',
-    'spotify', 'applemusic', 'amazonmusic', 'youtubemusic', 'tiktok', 'browser', 'photos', 'weather', 'radio', 'clock'];
+    'spotify', 'applemusic', 'amazonmusic', 'youtubemusic', 'tiktok', 'browser', 'photos', 'weather', 'radio'];
 
   const A = PMC.apps = { TV, BUILTIN, ALL: TV.concat(BUILTIN) };
 

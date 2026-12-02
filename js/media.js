@@ -36,47 +36,66 @@
     return layer;
   };
 
-  // ---- Live TV: a guide. Channels down the left; whatever is focused fills the big panel
+  // ---- Live TV: a guide like Freely. What is on at the top; channels down the left, programmes across in time.
   PMC.appScene('live', (params, el) => {
     const head = PMC.appHead('Live TV', 'live');
-    const list = h('div.lvl', { 'data-scroll': 'v' }), panel = h('div.lvp');
-    el.appendChild(h('div.app.live', head, list, panel));
+    const hero = h('div.lvhero'), grid = h('div.lvgrid', { 'data-scroll': 'v' });
+    el.appendChild(h('div.app.live', head, hero, grid));
     const favs = () => PMC.me.get('chfav', []) || [];
     const clock = t => { const d = new Date(t * 1000); return PMC.fmtTime(d, PMC.dev.get('clock24')) + (PMC.dev.get('clock24') ? '' : ' ' + PMC.ampm(d)); };
+    const WIN = 3 * 3600;
 
     function tune(c) {
       if (!S().tv) return PMC.dialog({ title: 'The TV is not linked yet', text: 'Linking lets PMC TV switch to the TV’s channels.', icon: 'link', actions: [{ label: 'Cancel', value: false }, { label: 'Link the TV', value: true, primary: true }], focus: 1 }).then(v => v && PMC.go('/settings/tv'));
       B().channel(c.number); PMC.toast('Tuning to ' + c.name, { icon: 'tv', ms: 4000 });
     }
-    // the panel: a big number, what is on, what is next
-    function paint(c) {
-      PMC.clear(panel);
+    // the top: the programme you are on, big
+    function paint(c, e) {
+      PMC.clear(hero);
       if (!c) return;
-      const n = c.now, now = Date.now() / 1000, pct = n ? PMC.clamp((now - n.start) / (n.end - n.start), 0, 1) * 100 : 0;
-      panel.appendChild(h('div.lvtop', h('div.lvnum', { text: c.number != null ? String(c.number) : '' , html: c.number != null ? null : PMC.icon('play') }),
-        h('div.lvon', h('small', { text: c.name }), n ? [h('h2', { text: n.title }), n.sub ? h('p', { text: n.sub }) : null, h('div.lvbar', h('i', { style: 'width:' + pct + '%' })), h('div.lvt', h('span', { text: clock(n.start) }), h('span', { text: clock(n.end) }))] : [h('h2', { text: c.url ? 'Stream' : 'On now' }), h('p', { text: c.url ? 'Press OK to watch.' : 'No information for this channel.' })])));
-      if (c.next) panel.appendChild(h('div.lvnx', h('small', { text: 'Next · ' + clock(c.next.start) }), h('b', { text: c.next.title }), c.next.sub ? h('span', { text: c.next.sub }) : null));
-      if (n && n.image) panel.appendChild(h('img.lvimg', { src: n.image, alt: '' }));
+      const now = Date.now() / 1000, live = e && e.start <= now && e.end > now, pct = live ? PMC.clamp((now - e.start) / (e.end - e.start), 0, 1) * 100 : 0;
+      const txt = h('div.lvon', h('small', { text: (c.number != null ? c.number + ' · ' : '') + c.name + (e ? ' · ' + clock(e.start) + ' to ' + clock(e.end) + (live ? ' · On now' : '') : '') }),
+        e ? [h('h2', { text: e.title }), e.sub ? h('p', { text: e.sub }) : null,
+          live ? h('div.lvbar', h('i', { style: 'width:' + pct + '%' })) : null] : [h('h2', { text: c.name }), h('p', { text: 'No guide for this channel yet. OK tunes to it.' })]);
+      hero.appendChild(txt);
+      if (e && e.image) hero.appendChild(h('img.lvimg', { src: e.image, alt: '' }));
     }
     function draw() {
       const keep = PMC.focus.cur && PMC.focus.cur.dataset ? PMC.focus.cur.dataset.key : null;
-      PMC.clear(list); PMC.clear(panel);
+      PMC.clear(grid); PMC.clear(hero);
       const chs = (S().channels || []).slice().sort((a, b) => (favs().indexOf(b.number) >= 0) - (favs().indexOf(a.number) >= 0) || a.number - b.number);
-      const guide = chs.some(c => c.now);
-      if (!chs.length) { panel.appendChild(h('div.pmsg', h('h2', { text: S().online ? 'No channels yet' : 'Bridge not found' }), h('p', { text: S().online ? 'The guide is loading. This can take a minute after the Pi starts.' : 'Live TV needs the Raspberry Pi bridge. Settings › TV link shows what to do.' }))); }
+      if (!chs.length) { grid.appendChild(h('div.pmsg', h('h2', { text: S().online ? 'No channels yet' : 'Bridge not found' }), h('p', { text: S().online ? 'The guide is loading. This can take a minute after the Pi starts.' : 'Live TV needs the Raspberry Pi bridge. Settings › TV link shows what to do.' }))); return; }
+      const nowS = Date.now() / 1000, ws = Math.floor(nowS / 1800) * 1800, we = ws + WIN;
+      const ruler = h('div.lvrule', h('span.lvrn', { text: '' }), h('div.lvrt'));
+      for (let t = ws; t < we; t += 1800) ruler.lastChild.appendChild(h('span', { style: 'left:' + ((t - ws) / WIN * 100) + '%', text: t === ws ? 'Now' : clock(t) }));
+      grid.appendChild(ruler);
       chs.forEach(c => {
         const fav = favs().indexOf(c.number) >= 0;
-        list.appendChild(PMC.f(h('button.gr', { data: { key: 'c' + c.number } }, h('span.gn', { text: String(c.number) }), h('span.gs', { text: c.name }), fav ? h('i', { html: PMC.icon('star') }) : null),
-          { ok: () => tune(c), focus: () => paint(c), opt: async () => { const i = await PMC.menu({ title: c.name, items: [{ label: 'Watch', icon: 'play' }, { label: fav ? 'Remove favourite' : 'Make a favourite', icon: 'star' }] }); if (i === 0) tune(c); if (i === 1) { PMC.me.set('chfav', fav ? favs().filter(x => x !== c.number) : favs().concat(c.number)); draw(); } } }));
+        const evs = (c.later && c.later.length ? c.later : [c.now, c.next]).filter(Boolean);
+        const row = h('div.lvrow', h('div.lvch', h('b', { text: String(c.number) }), h('span', { text: c.name }), fav ? h('i', { html: PMC.icon('star') }) : null)), track = h('div.lvtrack');
+        const opt = async () => { const i = await PMC.menu({ title: c.name, items: [{ label: 'Watch', icon: 'play' }, { label: fav ? 'Remove favourite' : 'Make a favourite', icon: 'star' }] }); if (i === 0) tune(c); if (i === 1) { PMC.me.set('chfav', fav ? favs().filter(x => x !== c.number) : favs().concat(c.number)); draw(); } };
+        const blocks = evs.filter(e => e.end > ws && e.start < we);
+        if (!blocks.length) blocks.push({ title: c.now ? c.now.title : 'Watch ' + c.name, start: ws, end: we, none: true });
+        blocks.forEach((e, i) => {
+          const l = Math.max(e.start, ws), r = Math.min(e.end, we), live = e.start <= nowS && e.end > nowS;
+          track.appendChild(PMC.f(h('button.lvb' + (live ? '.on' : ''), { data: { key: 'c' + c.number + '-' + i }, style: 'left:' + ((l - ws) / WIN * 100) + '%;width:' + ((r - l) / WIN * 100) + '%' },
+            h('b', { text: e.title }), e.none ? null : h('small', { text: clock(e.start) })),
+            { ok: () => tune(c), focus: () => paint(c, e.none ? c.now : e), opt }));
+        });
+        row.appendChild(track); grid.appendChild(row);
       });
       const ss = S().streams || [];
-      if (ss.length) { list.appendChild(h('h2.sh2', { text: 'Streams' })); ss.forEach(s => list.appendChild(PMC.f(h('button.gr', { data: { key: s.id } }, h('span.gn', { html: PMC.icon('play') }), h('span.gs', { text: s.name })), { ok: () => PMC.player(s.url, s.name), focus: () => paint({ name: s.name, url: s.url }) }))); }
-      const t = keep && PMC.$('[data-key="' + keep + '"]', list);
-      PMC.focus.set(t || PMC.$('.gr', list), { quiet: true, instant: true });
+      if (ss.length) {
+        grid.appendChild(h('h2.sh2', { text: 'Streams' }));
+        ss.forEach(s => grid.appendChild(h('div.lvrow', h('div.lvch', h('b', { html: PMC.icon('play') }), h('span', { text: s.name })), h('div.lvtrack', PMC.f(h('button.lvb.on', { data: { key: s.id }, style: 'left:0;width:100%' }, h('b', { text: 'Watch ' + s.name })), { ok: () => PMC.player(s.url, s.name), focus: () => paint({ name: s.name }, null) })))));
+      }
+      const t = keep && PMC.$('[data-key="' + keep + '"]', grid);
+      PMC.focus.set(t || PMC.$('.lvb.on', grid) || PMC.$('.lvb', grid), { quiet: true, instant: true });
     }
     draw();
     const o1 = B().on('channels', () => { if (!PMC.layers.count) draw(); });
-    return { el, back: PMC.backDefault, destroy() { o1(); head._stop(); }, key: k => (k === 'up' || k === 'down') && (PMC.focus.move(k, list), true) };
+    const iv = setInterval(() => { if (!PMC.layers.count) draw(); }, 60000);
+    return { el, back: PMC.backDefault, destroy() { o1(); clearInterval(iv); head._stop(); } };
   });
 
   // ---- Photos: a contact sheet. Small pictures edge to edge; the name shows on the one you are on

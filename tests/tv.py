@@ -23,7 +23,13 @@ def serve():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
 
-CHANNELS = [{'number': n, 'name': nm, 'now': {'title': t, 'start': time.time() - 900 * n, 'end': time.time() + 1800}} for n, nm, t in
+def _ch(n, nm, t):
+    now = time.time(); st = now - 900 * (n % 3 + 1); titles = [t, 'News at Ten', 'Match of the Day', 'The One Show', 'Gardeners World', 'Newsnight']
+    ev, cur = [], st
+    for i, ti in enumerate(titles):
+        d = 1800 + 900 * ((n + i) % 3); ev.append({'title': ti, 'sub': 'Series 4. Episode %d' % (i + 1), 'start': int(cur), 'end': int(cur + d), 'image': ''}); cur += d
+    return {'number': n, 'name': nm, 'now': ev[0], 'next': ev[1], 'later': ev}
+CHANNELS = [_ch(n, nm, t) for n, nm, t in
             [(1, 'BBC One', 'The Apprentice'), (2, 'BBC Two', 'Mastermind'), (3, 'ITV1', 'Coronation Street'), (4, 'Channel 4', 'The Great British Bake Off'), (5, 'Channel 5', 'All Creatures Great and Small'), (6, 'ITV2', 'Love Island')]]
 SOURCES = [{'id': '0', 'name': 'TV', 'label': '', 'signal': True}, {'id': '1', 'name': 'HDMI 1', 'label': 'PlayStation', 'signal': True},
            {'id': '2', 'name': 'HDMI 2', 'label': 'Fire Stick', 'signal': True}, {'id': '3', 'name': 'HDMI 3', 'label': '', 'signal': False}]
