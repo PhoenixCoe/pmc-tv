@@ -628,3 +628,17 @@ body.reduce .hwash,body.reduce .wl::after,.reduce-motion .hwash{animation:none}
 .toast.bad .ic{width:1.5rem;height:1.5rem;padding:.25rem;box-sizing:content-box;background:var(--red);color:#fff}
 .toast.bad{color:#fff}
 .dlgbox.danger .dlgic .ic{width:2.4rem;height:2.4rem;padding:.35rem;box-sizing:content-box;background:var(--red);color:#fff}
+
+/* Browser and Radio: the same slanted plates as the rest of the OS */
+.abtn,.bmk,.gl{position:relative;isolation:isolate;border:0;background:none;box-shadow:none}
+.abtn::before,.bmk::before,.gl::before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;z-index:-1;transform:skewX(-9.46deg);background:#1a1a1a;transition:background-color .1s,box-shadow .22s var(--x)}
+.abtn.f,.bmk.f,.gl.f{background:none;color:var(--ink);box-shadow:none;transform:translate(-.1rem,-.12rem)}
+.abtn.f::before,.bmk.f::before,.gl.f::before{background:var(--white);box-shadow:.3rem .3rem 0 var(--accent-hi)}
+.abtn.on::before{box-shadow:inset 0 -.3rem 0 var(--accent)}.abtn.on.f::before{box-shadow:.3rem .3rem 0 var(--accent-hi)}
+.abtn{padding:.2rem 1.5rem 0}
+.bmk{height:6.2rem;margin-left:.6rem;width:calc(100% - .6rem)}
+.bmk::before{background:#141414}
+.bmi{margin:0;width:6.2rem;position:relative;z-index:1;clip-path:polygon(9.46% 0,100% 0,90.54% 100%,0 100%)}
+.bmx{padding:.2rem 1rem 0 1.6rem}
+.gl::before{background:transparent}.gl.f::before{background:var(--white)}.gl.on:not(.f)::before{background:#1a1a1a}
+.radio .rg{width:12.5rem}.radio .abody{left:29rem}
