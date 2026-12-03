@@ -1001,15 +1001,13 @@ class Bridge:
 
     def _pair_begin(self):
         self.tv.stop()                                       # one connection at a time while pairing
-        d = diagnose(self.c, log, deep=True)
-        if d['status'] != 'ok':
-            self.set_link(d['status'], d['why'], d['fix'])
-            self.say_pair('fail', d['why'])
-            return self.restart_tv()
+        # Pairing must be allowed before a normal MQTT login succeeds. Unpaired
+        # VIDAA TVs can reject that login (CONNACK 5); requiring doctor() to pass
+        # here creates a dead end where the user can never reach PIN pairing.
         try:
             t = vidaa_client(self.c)
             if not t.connect(timeout=10, try_fallback=False):
-                raise RuntimeError('The TV did not accept the connection.')
+                raise RuntimeError('The TV refused the pairing connection. Make sure its PIN-pairing screen is open and try again.')
             t.start_pairing(wait_for_pin=6)
         except Exception as e:
             log('pairing failed to start:', e)
@@ -1440,13 +1438,8 @@ if __name__ == '__main__':
             sys.exit('The pairing library is missing. Run:  bash ~/pmc-tv/pmc-tv-update.sh  then try again.')
         os.system('systemctl --user stop pmc-tv-bridge.service >/dev/null 2>&1')   # one connection at a time while pairing
         try:
-            d = diagnose(conf, print, deep=True)
-            if d['status'] != 'ok':
-                print()
-                print(d['why'])
-                for i, f in enumerate(d['fix'], 1):
-                    print('  %d. %s' % (i, f))
-                sys.exit(1)
+            # Do not gate PIN pairing on a successful ordinary MQTT login:
+            # that login may be refused precisely because this client is not paired.
             tv = vidaa_client(conf)
             if not tv.connect(timeout=10, try_fallback=False):
                 sys.exit('The TV did not accept the connection. Run:  python3 ~/pmc-tv/bridge.py doctor')
