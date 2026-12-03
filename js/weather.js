@@ -116,17 +116,17 @@
     const place = () => PMC.dev.get('weatherPlace');
     const head = PMC.appHead('Weather', 'cloudsun');
     const when = h('small.wxwhen'), big = h('div.wxbig'), cond = h('h2.wxcond'), line = h('p.wxline'), ic = h('span.wxic');
-    const hero = h('div.wxhero', when, big, h('div.wxrow', ic, cond), line);
+    const hero = h('div.wxhero', when, big, head, h('div.wxrow', ic, cond), line);
     const sky = makeSky(), shade = h('div.wxshade');
     const info = h('div.wxinfo'), hours = h('div.wxtr.hrs', { 'data-scroll': 'h' }), days = h('div.wxtr.dys', { 'data-scroll': 'h' });
     const hl = h('h3.wxl.l1', { text: 'Next hours' }), dl_ = h('h3.wxl.l2', { text: 'This week' });
-    const root = h('div.app.wx', sky.el, shade, head, hero, info, hl, hours, dl_, days);
+    const root = h('div.app.wx', sky.el, shade, hero, info, hl, hours, dl_, days);
     el.appendChild(root);
     let token = 0, now = null, first = null, lastData = null;
 
     function preview(v) {
       sky.set(v.kind, v.night);
-      if (when.textContent !== v.when || big.textContent !== v.temp) { hero.classList.remove('sw'); void hero.offsetWidth; hero.classList.add('sw'); }
+      if (when.textContent !== v.when || big.textContent !== v.temp) { hero.classList.remove('swp'); void hero.offsetWidth; hero.classList.add('swp'); }
       when.textContent = v.when; big.textContent = v.temp; cond.textContent = v.label; ic.innerHTML = PMC.icon(v.icon);
       line.textContent = [v.l1, v.l2].filter(Boolean).join('   ·   ');
     }

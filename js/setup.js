@@ -12,10 +12,11 @@
   PMC.scene('setup', (params, el) => {
     const q = (PMC.path.split('?')[1] || '');
     const mode = /\badd\b/.test(q) ? 'add' : /\bagain\b/.test(q) ? 'again' : 'first';
-    const ids = mode === 'add' ? PROFILE : mode === 'again' ? ['look', 'network', 'link', 'remote', 'done'] : ['hi', 'profile', 'look', 'network', 'link', 'apps', 'remote', 'done'];
-    const asks = ids.filter(i => i !== 'hi' && i !== 'done');
+    const ids = mode === 'add' ? PROFILE : mode === 'again' ? ['look', 'network', 'link', 'remote', 'done'] : ['hi', 'profile', 'more', 'look', 'network', 'link', 'apps', 'remote', 'done'];
+    const asks = ids.filter(i => i !== 'hi' && i !== 'done' && i !== 'more');
     const st = { name: '', colour: PMC.COLOURS.find(c => !PMC.profiles.some(p => p.colour === c)) || PMC.COLOURS[0], pin: '' };
-    let idx = 0, offs = [], made = null, busy = false, cur = null;
+    let idx = 0, offs = [], made = null, busy = false, cur = null, extra = false;
+    const nextColour = () => PMC.COLOURS.find(c => !PMC.profiles.some(p => p.colour === c)) || PMC.COLOURS[0];
     const prog = h('ol.su-prog'), main = h('main.su-main'), foot = h('footer.su-nav');
     el.appendChild(h('div.setup', h('img.wmark', { src: '/logos/pmc-mark-white.svg', alt: 'PMC' }), main, prog));
 
@@ -64,8 +65,20 @@
         });
         paint();
         const form = h('div.su-form', group('Name', f), group('Colour', sw), group('PIN, if you want one', pin));
-        return { title: mode === 'add' ? 'Add someone.' : 'Make your profile.', sub: 'Apps, bookmarks and scores are kept for each person.', body: h('div.su-prof', prev, form), focus: f, label: 'Create',
+        return { title: mode === 'add' || extra ? 'Add someone.' : 'Make your profile.', sub: 'Apps, bookmarks and scores are kept for each person.', body: h('div.su-prof', prev, form), focus: f, label: 'Create',
           next: () => { if (!st.name) { PMC.toast('Type a name first', { icon: 'warn', bad: true }); PMC.focus.set(f); return false; } return createProfile(); } };
+      },
+
+      // everyone who will use the TV: add as many people as you like, then carry on
+      more: () => {
+        const row = h('div.su-people'), paint = () => {
+          PMC.clear(row);
+          PMC.profiles.forEach(p => row.appendChild(h('div.su-person', PMC.avatar(p, 'big'), h('b', { text: p.name }))));
+        };
+        paint();
+        const add = PMC.profiles.length < 6 ? btn('Add another person', () => { extra = true; st.name = ''; st.pin = ''; st.colour = nextColour(); show(ids.indexOf('profile')); }, 'wi') : null;
+        return { title: 'Anyone else?', sub: 'Each person gets their own colour, apps and scores.', body: h('div.su-col', row, add ? h('div.su-add', add) : null),
+          focus: add || undefined, label: () => PMC.profiles.length > 1 ? 'Next' : 'Just me' };
       },
 
       look: () => {
@@ -136,11 +149,13 @@
     };
 
     async function createProfile() {
-      if (made) return;                                   // already made (they came back): nothing more to do
+      if (made && !extra) return;                         // already made (they came back): nothing more to do
       if (!st.name) { PMC.toast('Type a name first', { icon: 'warn', bad: true }); return false; }
       const r = await PMC.api('/profiles/create', { name: st.name, colour: st.colour, pin: st.pin || undefined });
       if (!r || !r.ok) { PMC.toast({ taken: 'Someone already has that name', full: 'That is the most people', name: 'Letters, numbers and spaces only' }[r && r.error] || 'That did not work', { icon: 'warn', bad: true }); return false; }
-      await PMC.loadPeople(); made = PMC.profiles.find(p => p.id === r.id);
+      await PMC.loadPeople();
+      if (extra) { extra = false; PMC.toast(st.name + ' added', { icon: 'check' }); show(ids.indexOf('more')); return false; }   // another person: back to the list, the first person stays signed in
+      made = PMC.profiles.find(p => p.id === r.id);
       if (mode === 'add') { PMC.lastId = made.id; PMC.go('/who', { replace: true }); return false; }   // back to Who’s watching, with the new person lit
       await PMC.me.use(made.id); PMC.person = made; PMC.applyLook();
     }
@@ -150,7 +165,7 @@
       idx = PMC.clamp(i, 0, ids.length - 1);
       offs.forEach(f => f && f()); offs = [];
       const id = ids[idx], s = cur = STEPS[id]();
-      const ask = asks.indexOf(id);
+      const ask = asks.indexOf(id === 'more' ? 'profile' : id);
       main.className = 'su-main' + (s.wide ? ' wide' : '') + (s.mark ? ' hi' : '');
       PMC.clear(main); main.style.animation = 'none'; void main.offsetWidth; main.style.animation = '';
       if (s.mark) main.appendChild(h('img.su-mark', { src: '/logos/pmc-mark-white.svg', alt: '' }));
@@ -180,8 +195,10 @@
     }
     // the profile screens are done once the person exists, so going on or back skips over them
     function go(d) {
+      if (extra && d < 0) { extra = false; PMC.snd('back'); show(ids.indexOf('more')); return; }
       let t = idx + d;
       while (made && mode === 'first' && PROFILE.includes(ids[t])) t += d;
+      if (ids[t] === 'more' && d < 0 && !extra) { /* going back past the list: nothing special */ }
       if (t < 0 || t >= ids.length) { if (t < 0 && mode !== 'first') PMC.go(mode === 'add' ? '/who' : '/settings', { replace: true }); return; }
       PMC.snd(d > 0 ? 'select' : 'back'); show(t);
     }

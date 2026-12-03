@@ -58,7 +58,7 @@ DEFAULTS = {
     'coe_code': '',                    # only if your Coe server has an access code
     'pick_delay': 7,                   # seconds an app takes to reach its "Who's watching?" screen
     'clock_shift': 0,                  # seconds to add to the Pi's clock when logging in (the TV's clock may differ); found by the checker
-    'auth_method': '',                 # modern, middle or legacy: which kind of login this TV accepts; found by the checker
+    'auth_method': '',                 # modern, middle, legacy or static (older sets): which kind of login this TV accepts; found by the checker
     'client_uuid': '',                 # the name this Pi logs in as; made from the Pi's network address
 }
 
@@ -541,7 +541,7 @@ def diagnose(conf, say=None, deep=True):
         step('The TV answers the login', False, 'no reply')
 
     order = [(conf.get('clock_shift') or 0, conf.get('auth_method') or 'modern')] if conf.get('auth_method') else []
-    order += [(0, 'modern'), (0, 'middle'), (0, 'legacy')]
+    order += [(0, 'modern'), (0, 'middle'), (0, 'legacy'), (0, 'static')]
     seen_shift = tv_clock_shift(conf['tv'])
     if seen_shift is not None:
         step('The TV\'s clock', True, 'differs from the Pi by %d seconds' % seen_shift if abs(seen_shift) > 5 else 'agrees with the Pi')
@@ -571,7 +571,7 @@ def diagnose(conf, say=None, deep=True):
         if attempt(shift, method) == 0:
             return win(shift, method)
     if deep:
-        for method in ('modern', 'middle', 'legacy'):
+        for method in ('modern', 'middle', 'legacy', 'static'):
             for shift in SHIFTS:
                 if attempt(shift, method) == 0:
                     return win(shift, method)
@@ -580,8 +580,8 @@ def diagnose(conf, say=None, deep=True):
     refused = [r for r in rcs if r in (4, 5)]
     step('A login the TV accepts', False, '%d tries, %s' % (tried, 'the TV refused every one (code %s)' % refused[0] if refused else 'no answer'))
     if refused:
-        return out('auth', 'The TV refused every login the Pi could make. The usual cause is the TV\'s clock or date being wrong.',
-                   ['On the TV: Settings > System > Time, set the date and time to automatic (or correct)', 'Switch the TV off and on again', 'On the Pi: run  timedatectl  and check the time is right', 'Then link the TV again'])
+        return out('auth', 'The TV refused every login the Pi could make. Newer VIDAA TVs only accept a Pi that has been paired with the PIN shown on the TV. Otherwise the TV\'s clock or date is wrong.',
+                   ['Pair the Pi with the TV: on the Pi run  python3 ~/pmc-tv/bridge.py pair  and type the 4-digit PIN the TV shows', 'On the TV: Settings > System > Time, set the date and time to automatic (or correct)', 'Switch the TV off and on again', 'On the Pi: run  timedatectl  and check the time is right', 'Then link the TV again'])
     return out('tvoff', 'The TV did not answer the login. It may be asleep.', ['Switch the TV fully on with its own remote', 'Then link the TV again'])
 
 
