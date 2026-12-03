@@ -75,4 +75,14 @@ systemctl --user restart pmc-tv-service.service pmc-tv-bridge.service
 
 IP=$(hostname -I | awk '{print $1}')
 echo
+echo "Checking the link to the TV (switch the TV fully on first). This can take a minute."
+python3 "$APP/bridge.py" doctor || true
+echo
 echo "PMC TV is running. On the TV, PMC TV's address is:  http://$IP:7171/"
+echo
+echo "Next, link the TV (once):"
+echo "  1. Switch the TV fully on."
+echo "  2. On the Pi run:  python3 ~/pmc-tv/bridge.py pair"
+echo "  3. Type the 4-digit code the TV shows, then press Enter."
+echo "  4. Check it with:  python3 ~/pmc-tv/bridge.py test"
+echo "  Then add yourself:  python3 ~/pmc-tv/pmc-tv-service.py add \"Your name\" \"#337957\""

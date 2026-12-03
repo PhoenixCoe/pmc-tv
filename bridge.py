@@ -597,6 +597,24 @@ def vidaa_client(conf, shift=None, method=None):
                    auth_method=AuthMethod(method or conf.get('auth_method') or 'modern'), auto_detect_protocol=False)
 
 
+def pair_client(conf, say=None):
+    """A connected client to start PIN pairing with. Tries the kind of login the TV last used, then the others, because an
+    older or newer VIDAA set may only talk to one of them. Returns the client, or None when the TV took none of them."""
+    first = conf.get('auth_method') or 'modern'
+    for m in [first] + [x for x in ('modern', 'middle', 'legacy', 'static') if x != first]:
+        try:
+            t = vidaa_client(conf, method=m)
+            if t.connect(timeout=10, try_fallback=False):
+                if m != conf.get('auth_method'):
+                    conf['auth_method'] = m
+                    save_conf(conf)
+                return t
+        except Exception as e:
+            if say:
+                say('pairing with the %s login did not work:' % m, e)
+    return None
+
+
 def vidaa_login(conf, refresh=False):
     """The login a paired TV expects, from the pairing saved by 'bridge.py pair' (the pyvidaa library).
     Newer VIDAA TVs only accept a client they have paired with a PIN, using a token that is renewed every few days.
@@ -1005,8 +1023,8 @@ class Bridge:
         # VIDAA TVs can reject that login (CONNACK 5); requiring doctor() to pass
         # here creates a dead end where the user can never reach PIN pairing.
         try:
-            t = vidaa_client(self.c)
-            if not t.connect(timeout=10, try_fallback=False):
+            t = pair_client(self.c, log)
+            if not t:
                 raise RuntimeError('The TV refused the pairing connection. Make sure its PIN-pairing screen is open and try again.')
             t.start_pairing(wait_for_pin=6)
         except Exception as e:
@@ -1440,9 +1458,9 @@ if __name__ == '__main__':
         try:
             # Do not gate PIN pairing on a successful ordinary MQTT login:
             # that login may be refused precisely because this client is not paired.
-            tv = vidaa_client(conf)
-            if not tv.connect(timeout=10, try_fallback=False):
-                sys.exit('The TV did not accept the connection. Run:  python3 ~/pmc-tv/bridge.py doctor')
+            tv = pair_client(conf, print)
+            if not tv:
+                sys.exit('The TV did not accept the connection. Make sure the TV is fully on, then run:  python3 ~/pmc-tv/bridge.py doctor')
             tv.start_pairing(wait_for_pin=6)
             print()
             print('A 4-digit code should now be on the TV screen.')

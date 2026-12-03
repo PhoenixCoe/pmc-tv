@@ -614,3 +614,17 @@ body.reduce .scene.in .hbody,body.reduce .scene.in .app,body.reduce .scene.in .w
 .su-field.f::before,.su-tile.f::before{background:var(--white);box-shadow:.3rem .3rem 0 var(--accent-hi)}
 .su-field.press,.su-tile.press{transform:translate(.05rem,.05rem);box-shadow:none}
 .su-tile.on.f::before{background:var(--white)}
+.sinfo{max-width:62rem}
+.qrbox{border:0;box-shadow:.4rem .4rem 0 var(--accent-hi)}.su-main .qrbox{box-shadow:.3rem .3rem 0 var(--accent-hi)}
+
+/* alive: the colour behind Home drifts slowly, and the edge of the sidebar breathes. Both stop with Reduce motion */
+.hwash{top:-8%;right:-8%;bottom:-8%;left:-8%;animation:drift 26s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translate(-1.6%,1.2%) scale(1)}to{transform:translate(1.8%,-1.4%) scale(1.06)}}
+.wl::after{animation:edge 7s ease-in-out infinite alternate}
+@keyframes edge{from{opacity:.7}to{opacity:1}}
+body.reduce .hwash,body.reduce .wl::after,.reduce-motion .hwash{animation:none}
+@media (prefers-reduced-motion:reduce){.hwash,.wl::after{animation:none}}
+/* errors use the Coe badge: a red square with a white ! */
+.toast.bad .ic{width:1.5rem;height:1.5rem;padding:.25rem;box-sizing:content-box;background:var(--red);color:#fff}
+.toast.bad{color:#fff}
+.dlgbox.danger .dlgic .ic{width:2.4rem;height:2.4rem;padding:.35rem;box-sizing:content-box;background:var(--red);color:#fff}

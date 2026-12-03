@@ -102,6 +102,7 @@
         pick('Rest after', 'rest', [[0, 'Never'], [5, '5 minutes'], [10, '10 minutes'], [20, '20 minutes'], [30, '30 minutes']], null, 'How long with no button pressed'),
         pick('Turn the TV off after', 'standby', [[0, 'Never'], [10, '10 more minutes'], [15, '15 more minutes'], [30, '30 more minutes'], [60, '1 hour']], null, 'Once it has been resting'),
         tgl('Move the screen a little', 'shift', 'A few pixels every two minutes, to protect the OLED'),
+        row({ label: 'Sleep timer', sub: 'Turns the TV off after this long. A reminder comes a minute before', value: () => { const m = PMC.overlays.sleep.minutes(); return m ? m + ' min left' : 'Off'; }, ok: () => PMC.overlays.sleep.cycle(1), adj: d => PMC.overlays.sleep.cycle(d) }),
         act('Rest now', '', () => setTimeout(PMC.rest, 200), { chev: false }),
       ],
       network: () => networkRows(),

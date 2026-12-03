@@ -105,6 +105,23 @@ h1,h2{font-family:var(--d);font-weight:400;text-transform:uppercase;letter-spaci
 .note .field{margin-top:.7rem;text-align:center;letter-spacing:.6rem;font-family:var(--d);font-size:1.8rem}
 .up{margin-top:.6rem;font-size:.9rem;color:#cfcfc8}
 .bar{height:.6rem;border:.13rem solid var(--line);margin-top:.5rem}.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+
+/* the same slanted plates as the TV: keys, chips, rows and fields lean with the sidebar */
+.k,.chip,.item,.hit,.field,.note,.vol .num{position:relative;isolation:isolate;border:0;box-shadow:none;background:none}
+.k::before,.chip::before,.item::before,.hit::before,.note::before,.vol .num::before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;z-index:-1;transform:skewX(-9.46deg);background:#1d1d1d;transition:background-color .09s,box-shadow .09s}
+.vol .num::before{background:#000;box-shadow:inset 0 0 0 .13rem #2a2a2a}
+.k.p,.item.p,.hit.p{background:none;color:var(--ink);transform:translate(-.1rem,-.12rem);box-shadow:none}
+.k.p::before,.item.p::before,.hit.p::before{background:var(--white);box-shadow:.25rem .25rem 0 var(--accent)}
+.pad .ok{background:none;color:var(--accent-ink)}.pad .ok::before{background:var(--accent)}
+.pad .ok.p{background:none;color:var(--ink)}.pad .ok.p::before{background:var(--white)}
+.chip::before{background:transparent;box-shadow:inset 0 0 0 .13rem var(--line)}
+.chip.ok::before{box-shadow:inset 0 0 0 .13rem var(--ok)}.chip.bad::before{box-shadow:inset 0 0 0 .13rem var(--red)}.chip.mid::before{box-shadow:inset 0 0 0 .13rem var(--warn)}
+.chip{padding:.1rem 1.1rem 0}
+.item.now::before,.hit:first-child::before{box-shadow:inset .3rem 0 0 var(--accent)}
+.item,.hit{padding:.2rem 1.3rem 0}
+.field{background:transparent;box-shadow:inset 0 -.13rem 0 var(--white)}.field:focus{box-shadow:inset 0 -.18rem 0 var(--accent)}
+.note::before{background:#1a1a1a;box-shadow:inset .3rem 0 0 var(--warn)}.note{padding:.8rem 1.4rem .6rem}
+.tile .art{box-shadow:none}.tile.p .art{transform:translate(-.1rem,-.15rem);box-shadow:.25rem .25rem 0 var(--accent)}
 </style>
 </head>
 <body>

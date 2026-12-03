@@ -72,6 +72,7 @@
   PMC.toast = (text, o) => {
     o = o || {};
     const box = PMC.$('#toasts'); if (!box) return;
+    if (o.bad) { o.icon = 'warn'; PMC.snd('wrong'); }
     const t = h('div.toast' + (o.bad ? '.bad' : ''), { html: (o.icon ? PMC.icon(o.icon) : '') + '<span>' + PMC.esc(text) + '</span>' });
     PMC.clear(box).appendChild(t);
     requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('on')));
