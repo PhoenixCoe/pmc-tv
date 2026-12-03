@@ -130,9 +130,10 @@
   PMC.scene('home', (params, el) => {
     const B = PMC.bridge;
     const rail = PMC.rail('home'), strip = rail._strip;
-    const row = h('div.wrow', { 'data-scroll': 'h', 'data-rise': '3,1.4,.5' });
+    const row = h('div.wrow', { 'data-scroll': 'h', 'data-rise': '2,1,.35' });
     const hero = PMC.f(h('button.whero', { data: { key: 'guide' } }), { ok: () => PMC.go('/apps/live'), quiet: true });
-    el.appendChild(h('div.home.wo', h('div.hbg'), rail, hero, h('div.wstrip', row)));
+    const wash = [h('div.hwash'), h('div.hwash')];
+    el.appendChild(h('div.home.wo', h('div.hbg'), wash[0], wash[1], rail, hero, h('div.wstrip', row)));
     let moving = null, offs = [];
 
     const card = tileCard;
@@ -190,10 +191,19 @@
     render();
     offs.push(B.on('sources', () => render(true)), B.on('channels', () => { if (!PMC.layers.count) render(true); }), B.on('status', () => render(true)), B.on('apps', () => render(true)));
     offs.push(PMC.on('pref', e => { if (/^(sec|recentFirst|tile)/.test(e.key)) render(true); }));
-    offs.push(PMC.on('focus', t => { if (row.contains(t) && t.dataset.key) PMC.homeFocus = t.dataset.key; }));
+    // the background takes the colour of the app you are on, and crossfades to the next
+    let wi = 0, wcol = '';
+    const tint = t => {
+      const c = t && row.contains(t) ? t.style.getPropertyValue('--bg').trim() : '';
+      if (!c || c === wcol) return; wcol = c;
+      const a = wash[wi ^= 1], b = wash[wi ^ 1];
+      a.style.setProperty('--wc', c); a.classList.add('on'); b.classList.remove('on');
+    };
+    offs.push(PMC.on('focus', t => { if (row.contains(t) && t.dataset.key) PMC.homeFocus = t.dataset.key; tint(t); }));
     const heroT = setInterval(paintHero, 30000);
     const want = PMC.homeFocus && PMC.$('[data-key="' + PMC.homeFocus + '"]', row);
     const first = want || PMC.$('.dt', row);
+    tint(first);
 
     const inst = {
       last: first,
